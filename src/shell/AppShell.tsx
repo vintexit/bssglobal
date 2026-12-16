@@ -13,11 +13,13 @@
  * session Light/Dark mode (toggled from the header).
  */
 
+import { useEffect } from 'react';
 import { apiGateway, type ApiGateway } from '@/services/apiGateway';
 import { useEcosystem } from '@/services/useEcosystem';
 import { BottomNav } from '@/shell/BottomNav';
 import { GlassBackdrop } from '@/shell/GlassBackdrop';
 import { PortalHeader } from '@/shell/PortalHeader';
+import { onPortalPopState, portalFromPath, pushPortalPath } from '@/shell/routing';
 import { AdminPortal } from '@/portals/admin/AdminPortal';
 import { ClientPortal } from '@/portals/client/ClientPortal';
 import { CockpitPortal } from '@/portals/cockpit/CockpitPortal';
@@ -27,7 +29,22 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
   const state = useEcosystem(gateway);
   const { activePortal, activeRole, activeTabByPortal, theme } = state.session;
 
-  const onSwitchPortal = (portal: PortalId) => gateway.switchPortal(portal);
+  // URL-driven portals: / = Client, /admin = Admin, /cockpit = Cockpit.
+  // Every portal has its own address, but navigation is client-side
+  // (pushState / popstate) so the app never reloads — the apiGateway
+  // singleton stays mounted and the central database + live cross-portal
+  // sync keep working across portal moves.
+  useEffect(() => {
+    const fromUrl = portalFromPath();
+    if (fromUrl !== state.session.activePortal) gateway.switchPortal(fromUrl);
+    return onPortalPopState((portal) => gateway.switchPortal(portal));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const onSwitchPortal = (portal: PortalId) => {
+    pushPortalPath(portal);
+    gateway.switchPortal(portal);
+  };
   const onSwitchRole = (role: StaffRole) => gateway.switchRole(role);
   const onSelectTab = (tab: string) => gateway.setActiveTab(activePortal, tab);
   const onToggleTheme = () => gateway.setTheme(theme === 'dark' ? 'light' : 'dark');
