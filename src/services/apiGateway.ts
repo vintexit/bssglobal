@@ -14,6 +14,7 @@
  */
 
 import {
+  FIXTURE_APPLICATIONS,
   FIXTURE_ATTENDANCE_SUMMARY,
   FIXTURE_CALL_LOGS,
   FIXTURE_CALL_TELEMETRY,
@@ -48,6 +49,7 @@ import type {
   RevenueSnapshot,
   StaffAttendanceRecord,
   StaffRole,
+  Theme,
   VisaCategory,
   VoiceCallLog,
 } from '@/types/ecosystem';
@@ -118,6 +120,8 @@ export interface SessionState {
   activeRole: StaffRole;
   activeUserId: string;
   activeTabByPortal: Record<PortalId, string>;
+  /** Glass theme for Admin + Cockpit portals (Client stays daylight). */
+  theme: Theme;
 }
 
 export interface EcosystemState {
@@ -134,6 +138,10 @@ export interface EcosystemState {
   /** Orders placed this session (Portal 1 → Portal 2 revenue sync). */
   newOrderRevenueUsd: number;
   orderSequence: number;
+  /** Per-user RBAC overrides granted/revoked by super_admin (live matrix). */
+  permissionOverrides: Record<string, Partial<Record<Permission, boolean>>>;
+  /** Last "Sync Country Visa Laws & Fees" run from the Skill Studio. */
+  visaLawsSyncedAt: string | null;
 }
 
 // ────────────────────────────────────────────────────────────
@@ -213,22 +221,26 @@ export class ApiGateway {
         activeRole: 'super_admin',
         activeUserId: 'usr-001',
         activeTabByPortal: {
-          client: 'home',
+          client: 'visas',
           admin: 'dashboard',
           cockpit: 'calls',
         },
+        theme: 'light',
       },
       users: [...FIXTURE_USERS],
       staffAttendance: [...FIXTURE_STAFF_ATTENDANCE],
       countries: [...FIXTURE_COUNTRIES],
-      applications: [],
+      applications: [...FIXTURE_APPLICATIONS],
       fulfillmentAssets: [],
       voiceAgents: [...FIXTURE_VOICE_AGENTS],
       callLogs: [...FIXTURE_CALL_LOGS],
       handoffTickets: [...FIXTURE_HANDOFF_TICKETS],
       officeConsultations: [...FIXTURE_OFFICE_CONSULTATIONS],
       newOrderRevenueUsd: 0,
-      orderSequence: 0,
+      // Seeded in-flight trips occupy BSS-90421..BSS-90422 — new orders continue after them.
+      orderSequence: FIXTURE_APPLICATIONS.length,
+      permissionOverrides: {},
+      visaLawsSyncedAt: null,
       ...initial,
     };
   }
@@ -263,8 +275,23 @@ export class ApiGateway {
 
   getActiveUser = (): AppUser => this.activeUser;
 
+  /** Effective permissions of any user (role + live grant/revoke overrides). */
+  getUserPermissions(userId: string): Permission[] {
+    const user = this.state.users.find((u) => u.id === userId);
+    if (!user) throw new Error(`Unknown user: ${userId}`);
+    const effective = new Set<Permission>(ROLE_PERMISSIONS[user.role]);
+    const overrides = this.state.permissionOverrides[userId];
+    if (overrides) {
+      for (const [action, granted] of Object.entries(overrides)) {
+        if (granted === true) effective.add(action as Permission);
+        else if (granted === false) effective.delete(action as Permission);
+      }
+    }
+    return [...effective];
+  }
+
   can(action: Permission): boolean {
-    return ROLE_PERMISSIONS[this.state.session.activeRole].includes(action);
+    return this.getUserPermissions(this.state.session.activeUserId).includes(action);
   }
 
   assertCan(action: Permission): void {
@@ -327,6 +354,94 @@ export class ApiGateway {
     });
   }
 
+  /** Light/Dark reflective glass toggle (Admin + Cockpit portals). */
+  setTheme(theme: Theme): void {
+    this.update({ session: { ...this.state.session, theme } });
+  }
+
+  // ── Executive: role access matrix (grant/revoke live) ─────
+
+  setUserPermission(userId: string, action: Permission, granted: boolean): void {
+    this.assertCan('manage_staff_access');
+    const user = this.state.users.find((u) => u.id === userId);
+    if (!user) throw new Error(`Unknown user: ${userId}`);
+    const existing = this.state.permissionOverrides[userId] ?? {};
+    this.update({
+      permissionOverrides: {
+        ...this.state.permissionOverrides,
+        [userId]: { ...existing, [action]: granted },
+      },
+    });
+  }
+
+  // ── Skill Studio (role-gated AI training) ─────────────────
+
+  updateVoiceAgent(
+    agentId: string,
+    patch: Partial<Pick<AiVoiceAgent, 'enabledSkills' | 'languages' | 'tone' | 'specialty' | 'status'>>,
+  ): AiVoiceAgent {
+    this.assertCan('edit_ai_skills');
+    const agent = this.state.voiceAgents.find((a) => a.id === agentId);
+    if (!agent) throw new Error(`Unknown voice agent: ${agentId}`);
+    const updated: AiVoiceAgent = { ...agent, ...patch };
+    this.update({
+      voiceAgents: this.state.voiceAgents.map((a) => (a.id === agentId ? updated : a)),
+    });
+    return updated;
+  }
+
+  /** "Sync updated Country Visa Laws & Fees" — manager tier. */
+  syncVisaLaws(): string {
+    this.assertCan('sync_visa_laws');
+    const syncedAt = new Date().toISOString();
+    this.update({ visaLawsSyncedAt: syncedAt });
+    return syncedAt;
+  }
+
+  // ── Live call actions (RBAC-gated) ────────────────────────
+
+  /** "Whisper to AI" — staff guidance injected into the live transcript. */
+  whisperToCall(callId: string, text: string): VoiceCallLog {
+    this.assertCan('whisper_to_ai');
+    const call = this.state.callLogs.find((c) => c.id === callId);
+    if (!call) throw new Error(`Unknown call: ${callId}`);
+    const updated: VoiceCallLog = {
+      ...call,
+      transcript: [...call.transcript, { speaker: 'staff', text, atMs: call.durationSeconds * 1000 }],
+    };
+    this.update({ callLogs: this.state.callLogs.map((c) => (c.id === callId ? updated : c)) });
+    return updated;
+  }
+
+  /** "Warm Transfer to Me" — the staff member takes over the call. */
+  warmTransferCall(callId: string): VoiceCallLog {
+    this.assertCan('warm_transfer');
+    const call = this.state.callLogs.find((c) => c.id === callId);
+    if (!call) throw new Error(`Unknown call: ${callId}`);
+    const updated: VoiceCallLog = { ...call, status: 'transferring' };
+    this.update({ callLogs: this.state.callLogs.map((c) => (c.id === callId ? updated : c)) });
+    return updated;
+  }
+
+  // ── Office desk ───────────────────────────────────────────
+
+  /** QR check-in simulator — verifies the minted pass code. */
+  checkInConsultation(consultationId: string, passCode: string): OfficeConsultation {
+    const consultation = this.state.officeConsultations.find((c) => c.id === consultationId);
+    if (!consultation) throw new Error(`Unknown consultation: ${consultationId}`);
+    if (consultation.checkedInAt) throw new Error('Client already checked in');
+    const provided = passCode.trim().toUpperCase();
+    const expected = consultation.qrPass.passCode.trim().toUpperCase();
+    if (provided !== expected) throw new Error('Invalid QR pass code');
+    const updated: OfficeConsultation = { ...consultation, checkedInAt: new Date().toISOString() };
+    this.update({
+      officeConsultations: this.state.officeConsultations.map((c) =>
+        c.id === consultationId ? updated : c,
+      ),
+    });
+    return updated;
+  }
+
   // ── Portal 1 commands (cross-portal side effects live here) ──
 
   private makeQrPass(consultantName: string, sequence: number): QrEntryPass {
@@ -362,7 +477,7 @@ export class ApiGateway {
     const now = new Date().toISOString();
     const orderSequence = this.state.orderSequence + 1;
     const application: Application = {
-      id: `APP-${1000 + orderSequence}`,
+      id: `BSS-${90420 + orderSequence}`,
       kind,
       clientUserId: input.clientUserId ?? 'cli-demo',
       clientName: input.clientName,

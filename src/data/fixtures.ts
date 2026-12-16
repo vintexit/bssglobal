@@ -13,10 +13,16 @@
 import type {
   AiVoiceAgent,
   AppUser,
+  Application,
   AttendanceStatus,
+  AutopilotTask,
+  ComboDeal,
   Country,
   Department,
+  FlightOffer,
+  GatewayService,
   HandoffTicket,
+  HotelOffer,
   OfficeConsultation,
   StaffAttendanceRecord,
   StaffRole,
@@ -495,3 +501,160 @@ export const FIXTURE_REVENUE_BASE = {
   week: { baseGrossUsd: 712500, staffSalaryUsd: 110000, aiVendorCostUsd: 42000, b2bFulfillmentCostUsd: 39500 },
   month: { baseGrossUsd: 2140000, staffSalaryUsd: 440000, aiVendorCostUsd: 168000, b2bFulfillmentCostUsd: 158000 },
 } as const;
+
+// ════════════════════════════════════════════════════════════
+// Seeded in-flight applications (My Trips pizza tracker)
+// ════════════════════════════════════════════════════════════
+
+export const FIXTURE_APPLICATIONS: readonly Application[] = [
+  {
+    id: 'BSS-90421',
+    kind: 'combo',
+    clientUserId: 'cli-001',
+    clientName: 'Rafiqul Alam',
+    targetIso2: 'GB',
+    targetCountryName: 'United Kingdom',
+    category: 'tourist',
+    status: 'embassy_scheduled',
+    applicant: {
+      fullName: 'Rafiqul Alam',
+      passportNumber: 'BD1234567',
+      nationalityIso2: 'BD',
+      dateOfBirth: '1988-09-21',
+      passportExpiry: '2029-06-30',
+    },
+    breakdown: {
+      lines: [
+        { label: 'Government visa fee', amountUsd: 189 },
+        { label: 'BSS concierge service fee', amountUsd: 49 },
+        { label: 'Zero-Hassle travel pack', amountUsd: 137 },
+        { label: 'Flight + hotel bundle', amountUsd: 1240 },
+      ],
+      subtotalUsd: 1615,
+      discountUsd: 129.2,
+      totalUsd: 1485.8,
+      currency: 'USD',
+    },
+    milestones: [
+      { key: 'docs_verified', label: 'Docs Verified', completedAt: '2026-12-11T10:12:00+06:00' },
+      { key: 'travel_docs_issued', label: 'Travel Docs Issued', completedAt: '2026-12-13T15:40:00+06:00' },
+      { key: 'embassy_scheduled', label: 'Embassy/VFS Scheduled', completedAt: '2026-12-15T09:05:00+06:00' },
+      { key: 'visa_approved', label: 'Visa Approved', completedAt: null },
+    ],
+    createdAt: '2026-12-10T11:00:00+06:00',
+    updatedAt: '2026-12-15T09:05:00+06:00',
+  },
+  {
+    id: 'BSS-90422',
+    kind: 'visa',
+    clientUserId: 'cli-002',
+    clientName: 'Kamal Hossain',
+    targetIso2: 'PL',
+    targetCountryName: 'Poland',
+    category: 'work_employment',
+    status: 'travel_docs_issued',
+    applicant: {
+      fullName: 'Kamal Hossain',
+      passportNumber: 'BW7654321',
+      nationalityIso2: 'BD',
+      dateOfBirth: '1994-02-08',
+      passportExpiry: '2031-11-12',
+    },
+    breakdown: {
+      lines: [
+        { label: 'Government visa fee', amountUsd: 279 },
+        { label: 'BSS concierge service fee', amountUsd: 49 },
+        { label: 'Certified translation (3 docs)', amountUsd: 54 },
+        { label: 'Legalization & attestation', amountUsd: 65 },
+      ],
+      subtotalUsd: 447,
+      discountUsd: 0,
+      totalUsd: 447,
+      currency: 'USD',
+    },
+    milestones: [
+      { key: 'docs_verified', label: 'Docs Verified', completedAt: '2026-12-12T13:30:00+06:00' },
+      { key: 'travel_docs_issued', label: 'Travel Docs Issued', completedAt: '2026-12-15T16:20:00+06:00' },
+      { key: 'embassy_scheduled', label: 'Embassy/VFS Scheduled', completedAt: null },
+      { key: 'visa_approved', label: 'Visa Approved', completedAt: null },
+    ],
+    createdAt: '2026-12-12T09:45:00+06:00',
+    updatedAt: '2026-12-15T16:20:00+06:00',
+  },
+];
+
+// ════════════════════════════════════════════════════════════
+// Travel inventory — Flights & Hotels hub (DEMO)
+// ════════════════════════════════════════════════════════════
+
+export const FIXTURE_FLIGHTS: readonly FlightOffer[] = [
+  { id: 'flt-001', airline: 'Emirates', flightNumber: 'EK585', fromCode: 'DAC', toIso2: 'AE', toCity: 'Dubai', departTime: '03:35', arriveTime: '07:05', durationHours: 5.5, stops: 0, cabin: 'Economy', priceUsd: 412 },
+  { id: 'flt-002', airline: 'Biman Bangladesh', flightNumber: 'BG147', fromCode: 'DAC', toIso2: 'AE', toCity: 'Dubai', departTime: '10:20', arriveTime: '14:10', durationHours: 5.8, stops: 0, cabin: 'Economy', priceUsd: 338 },
+  { id: 'flt-003', airline: 'Qatar Airways', flightNumber: 'QR639', fromCode: 'DAC', toIso2: 'QA', toCity: 'Doha', departTime: '04:15', arriveTime: '07:05', durationHours: 4.8, stops: 0, cabin: 'Business', priceUsd: 1120 },
+  { id: 'flt-004', airline: 'Turkish Airlines', flightNumber: 'TK711', fromCode: 'DAC', toIso2: 'TR', toCity: 'Istanbul', departTime: '21:40', arriveTime: '07:15', durationHours: 9.6, stops: 0, cabin: 'Economy', priceUsd: 566 },
+  { id: 'flt-005', airline: 'Biman Bangladesh', flightNumber: 'BG201', fromCode: 'DAC', toIso2: 'GB', toCity: 'London', departTime: '22:30', arriveTime: '06:15', durationHours: 10.8, stops: 1, cabin: 'Economy', priceUsd: 824 },
+  { id: 'flt-006', airline: 'Malaysia Airlines', flightNumber: 'MH196', fromCode: 'DAC', toIso2: 'MY', toCity: 'Kuala Lumpur', departTime: '14:55', arriveTime: '22:20', durationHours: 5.4, stops: 0, cabin: 'Premium Economy', priceUsd: 388 },
+  { id: 'flt-007', airline: 'Thai Airways', flightNumber: 'TG338', fromCode: 'DAC', toIso2: 'TH', toCity: 'Bangkok', departTime: '01:25', arriveTime: '07:10', durationHours: 5.75, stops: 0, cabin: 'Economy', priceUsd: 352 },
+  { id: 'flt-008', airline: 'Saudia', flightNumber: 'SV803', fromCode: 'DAC', toIso2: 'SA', toCity: 'Jeddah', departTime: '16:10', arriveTime: '21:05', durationHours: 6.9, stops: 0, cabin: 'Economy', priceUsd: 498 },
+];
+
+export const FIXTURE_HOTELS: readonly HotelOffer[] = [
+  { id: 'htl-001', name: 'Rove Downtown', city: 'Dubai', toIso2: 'AE', rating: 4.6, reviewCount: 2841, pricePerNightUsd: 82, tags: ['Burj view', 'Free cancellation'] },
+  { id: 'htl-002', name: 'Hyatt Regency Doha', city: 'Doha', toIso2: 'QA', rating: 4.7, reviewCount: 1923, pricePerNightUsd: 118, tags: ['Corniche', 'Breakfast included'] },
+  { id: 'htl-003', name: 'Radisson Blu Şişli', city: 'Istanbul', toIso2: 'TR', rating: 4.5, reviewCount: 3120, pricePerNightUsd: 74, tags: ['City center', 'Spa'] },
+  { id: 'htl-004', name: 'Park Plaza Westminster', city: 'London', toIso2: 'GB', rating: 4.4, reviewCount: 5211, pricePerNightUsd: 164, tags: ['Near VFS', 'Family rooms'] },
+  { id: 'htl-005', name: 'Sheraton Imperial', city: 'Kuala Lumpur', toIso2: 'MY', rating: 4.5, reviewCount: 2670, pricePerNightUsd: 68, tags: ['Pool', 'Halal breakfast'] },
+  { id: 'htl-006', name: 'Grande Centre Point', city: 'Bangkok', toIso2: 'TH', rating: 4.7, reviewCount: 4402, pricePerNightUsd: 71, tags: ['Ratchathewi', 'Rooftop pool'] },
+  { id: 'htl-007', name: 'Swissôtel Al Maqam', city: 'Makkah', toIso2: 'SA', rating: 4.6, reviewCount: 1802, pricePerNightUsd: 96, tags: ['Haram shuttle', 'Family'] },
+];
+
+export const FIXTURE_COMBOS: readonly ComboDeal[] = [
+  { id: 'cmb-uae', iso2: 'AE', countryName: 'United Arab Emirates', flagEmoji: '🇦🇪', category: 'e_visa', airline: 'Emirates', hotelName: 'Rove Downtown', nights: 4, flightUsd: 412, promoBadge: 'Get Visa in 24h', highlight: 'Visa + Flight + Hotel + €30k Insurance' },
+  { id: 'cmb-th', iso2: 'TH', countryName: 'Thailand', flagEmoji: '🇹🇭', category: 'e_visa', airline: 'Thai Airways', hotelName: 'Grande Centre Point', nights: 5, flightUsd: 352, promoBadge: 'Instant e-Visa', highlight: 'Beach season special' },
+  { id: 'cmb-my', iso2: 'MY', countryName: 'Malaysia', flagEmoji: '🇲🇾', category: 'eta', airline: 'Malaysia Airlines', hotelName: 'Sheraton Imperial', nights: 4, flightUsd: 388, promoBadge: 'Instant ETA', highlight: 'Family-friendly all-inclusive' },
+  { id: 'cmb-gb', iso2: 'GB', countryName: 'United Kingdom', flagEmoji: '🇬🇧', category: 'tourist', airline: 'Biman Bangladesh', hotelName: 'Park Plaza Westminster', nights: 6, flightUsd: 824, promoBadge: '99%+ Approval', highlight: 'London + VFS-ready itinerary' },
+  { id: 'cmb-sa', iso2: 'SA', countryName: 'Saudi Arabia', flagEmoji: '🇸🇦', category: 'e_visa', airline: 'Saudia', hotelName: 'Swissôtel Al Maqam', nights: 5, flightUsd: 498, promoBadge: 'Umrah-ready', highlight: 'Visa + transport + hotel package' },
+];
+
+// ════════════════════════════════════════════════════════════
+// Founder voice-clone autopilot feed (DEMO — compliance-labelled)
+// ════════════════════════════════════════════════════════════
+
+export const FIXTURE_AUTOPILOT_TASKS: readonly AutopilotTask[] = [
+  { id: 'apt-001', title: 'Called Polish employer (Wrocław)', detail: 'Wage threshold confirmed above legal minimum — contract ready for attestation.', at: '02:14', status: 'done', disclosure: 'Auto-disclosure played: "This is an AI assistant calling on behalf of BSS Global."' },
+  { id: 'apt-002', title: 'Assigned morning follow-ups', detail: '6 tasks routed to staff: 3 visa docs, 2 B2B contracts, 1 VIP callback.', at: '04:30', status: 'done', disclosure: 'Internal staff briefing — no external calls placed.' },
+  { id: 'apt-003', title: 'VIP client update — Nusrat Jahan', detail: 'UK business visa slot options summarized and sent over WhatsApp.', at: '06:02', status: 'done', disclosure: 'Auto-disclosure played with client consent on file.' },
+  { id: 'apt-004', title: 'Following up with foreign employers', detail: '2 B2B employers in Poland & Portugal — quoting updated worker packages.', at: 'now', status: 'running', disclosure: 'Auto-disclosure played at call start; supervisor listening.' },
+  { id: 'apt-005', title: 'Embassy slot sweep (VFS Dhaka)', detail: 'Queued for 08:00 — checks Schengen appointment availability.', at: '08:00', status: 'queued', disclosure: 'No human impersonation — voice states it is AI.' },
+];
+
+// ════════════════════════════════════════════════════════════
+// API & SIP gateway registry (DEMO — all stubbed, ready to wire)
+// ════════════════════════════════════════════════════════════
+
+export const FIXTURE_GATEWAY_SERVICES: readonly GatewayService[] = [
+  { id: 'supabase', name: 'Supabase PostgreSQL + pgvector RAG', category: 'Database', envVars: ['VITE_SUPABASE_URL', 'VITE_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY'], status: 'schema_ready' },
+  { id: 'sip', name: 'Twilio / Telnyx SIP Trunk (1,000 ch)', category: 'Telephony', envVars: ['TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_PHONE_NUMBER'], status: 'stubbed' },
+  { id: 'livekit', name: 'LiveKit WebRTC Media Plane', category: 'Telephony', envVars: ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET'], status: 'stubbed' },
+  { id: 'elevenlabs', name: 'ElevenLabs Voice Clone', category: 'Voice AI', envVars: ['ELEVENLABS_API_KEY', 'ELEVENLABS_VOICE_ID_FOUNDER'], status: 'stubbed' },
+  { id: 'deepgram', name: 'Deepgram Nova-3 STT', category: 'Voice AI', envVars: ['DEEPGRAM_API_KEY'], status: 'stubbed' },
+  { id: 'llm', name: 'OpenAI / Anthropic LLM Brains', category: 'LLM', envVars: ['OPENAI_API_KEY', 'ANTHROPIC_API_KEY'], status: 'stubbed' },
+  { id: 'amadeus', name: 'Amadeus / Duffel Flight & Hotel', category: 'Travel', envVars: ['AMADEUS_CLIENT_ID', 'AMADEUS_CLIENT_SECRET'], status: 'stubbed' },
+  { id: 'allianz', name: 'Allianz Travel Insurance API', category: 'Insurance', envVars: ['ALLIANZ_API_KEY'], status: 'stubbed' },
+  { id: 'payments', name: 'SSLCommerz / Stripe Payments', category: 'Payments', envVars: ['SSLCOMMERZ_STORE_ID', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'], status: 'stubbed' },
+  { id: 'whatsapp', name: 'WhatsApp Cloud API', category: 'Messaging', envVars: ['WHATSAPP_CLOUD_API_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID'], status: 'stubbed' },
+];
+
+// ════════════════════════════════════════════════════════════
+// AI concierge canned replies (chat + voice demo)
+// ════════════════════════════════════════════════════════════
+
+export const FIXTURE_CONCIERGE_REPLIES: readonly { match: string[]; reply: string }[] = [
+  { match: ['visa', 'e-visa', 'eta'], reply: 'Happy to help! Our e-Visa processing starts at 24 hours with a 99%+ approval record. Tell me your destination and travel dates and I will prepare a zero-hassle quote.' },
+  { match: ['flight', 'fly', 'ticket'], reply: 'We hold confirmed flight reservations for visa files and full ticketing for combo packages — economy fares to Dubai currently start around $338.' },
+  { match: ['hotel', 'stay', 'accommodation'], reply: 'Accommodation is included in every Zero-Hassle package — free cancellation options in Dubai from $82/night.' },
+  { match: ['price', 'cost', 'fee', 'how much'], reply: 'Transparent all-inclusive pricing: government fee + our $49 concierge service fee. The full breakdown is shown before you pay — no hidden charges.' },
+  { match: ['work', 'permit', 'job', 'employer'], reply: 'For work & employment permits, my colleague Rafi handles employer contracts and worker screening end-to-end. Shall I connect you?' },
+  { match: ['insurance'], reply: 'Every package includes embassy-approved travel medical insurance with €30,000 cover, issued in your file automatically.' },
+  { match: ['office', 'appointment', 'visit'], reply: 'You can book an in-person consultation in under a minute — you will get a VIP QR Entry Pass with your consultant name and desk number.' },
+];

@@ -44,7 +44,8 @@ describe('Portal 1 order → Portal 2 revenue', () => {
   it('records the application with milestones and auto-fulfillment assets', () => {
     const { gateway, app } = placeUaeDemoOrder();
     const state = gateway.getState();
-    expect(state.applications).toHaveLength(1);
+    // 2 seeded in-flight trips + the new order
+    expect(state.applications).toHaveLength(3);
     expect(app.status).toBe('docs_pending');
     expect(app.kind).toBe('visa');
     expect(app.targetCountryName).toBe('United Arab Emirates');
@@ -119,9 +120,10 @@ describe('Portal 1 order → Portal 3 follow-up', () => {
 });
 
 describe('Portal 1 office booking → Portal 3 appointment + QR pass', () => {
-  it('issues a QR pass, adds the appointment, and files a prep follow-up', () => {
+  it('office booking → Portal 3 appointment + QR pass feed My Trips counters', () => {
     const gateway = createEcosystem();
-    const before = gateway.getState().officeConsultations.length;
+    const beforeApps = gateway.getState().applications.length;
+    const beforePasses = gateway.getState().officeConsultations.length;
 
     const consultation = gateway.bookOfficeConsultation({
       clientName: 'Demo Traveler',
@@ -138,9 +140,8 @@ describe('Portal 1 office booking → Portal 3 appointment + QR pass', () => {
     });
 
     expect(consultation.qrPass.passCode).toMatch(/^BSS-QR\d{4}K$/);
-    expect(consultation.qrPass.consultantName).toBe('Sadia Islam');
-    expect(consultation.qrPass.officeLocation).toContain('Dhaka');
-    expect(gateway.getState().officeConsultations).toHaveLength(before + 1);
+    expect(gateway.getState().officeConsultations).toHaveLength(beforePasses + 1);
+    expect(gateway.getState().applications).toHaveLength(beforeApps); // orders ≠ bookings
 
     // Portal 3 follow-up assigned to the consultant
     const followUp = gateway

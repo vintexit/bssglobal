@@ -310,6 +310,85 @@ export interface OfficeConsultation {
 // Revenue snapshot (Super Admin dashboard projection)
 // ════════════════════════════════════════════════════════════
 
+// ════════════════════════════════════════════════════════════
+// UI theme (Super Admin + Cockpit glass; Client stays daylight)
+// ════════════════════════════════════════════════════════════
+
+export type Theme = 'light' | 'dark';
+
+// ════════════════════════════════════════════════════════════
+// Travel inventory (Flights & Hotels hub — ShareTrip-style)
+// ════════════════════════════════════════════════════════════
+
+export interface FlightOffer {
+  id: string;
+  airline: string;
+  flightNumber: string;
+  fromCode: string;
+  toIso2: string;
+  toCity: string;
+  departTime: string;
+  arriveTime: string;
+  durationHours: number;
+  stops: number;
+  cabin: 'Economy' | 'Premium Economy' | 'Business';
+  priceUsd: number;
+}
+
+export interface HotelOffer {
+  id: string;
+  name: string;
+  city: string;
+  toIso2: string;
+  rating: number;
+  reviewCount: number;
+  pricePerNightUsd: number;
+  tags: string[];
+}
+
+export interface ComboDeal {
+  id: string;
+  iso2: string;
+  countryName: string;
+  flagEmoji: string;
+  category: VisaCategory;
+  airline: string;
+  hotelName: string;
+  nights: number;
+  flightUsd: number;
+  promoBadge: string;
+  highlight: string;
+}
+
+// ════════════════════════════════════════════════════════════
+// Founder voice-clone autopilot (compliance-gated, admin)
+// ════════════════════════════════════════════════════════════
+
+export interface AutopilotTask {
+  id: string;
+  title: string;
+  detail: string;
+  at: string;
+  status: 'done' | 'running' | 'queued';
+  disclosure: string;
+}
+
+// ════════════════════════════════════════════════════════════
+// API & SIP gateway registry (cockpit Tab 5)
+// ════════════════════════════════════════════════════════════
+
+export interface GatewayService {
+  id: string;
+  name: string;
+  category: 'Database' | 'Telephony' | 'Voice AI' | 'LLM' | 'Travel' | 'Insurance' | 'Payments' | 'Messaging';
+  envVars: string[];
+  status: 'stubbed' | 'schema_ready';
+}
+
+// ════════════════════════════════════════════════════════════
+// Revenue snapshot (Super Admin dashboard projection)
+// ════════════════════════════════════════════════════════════
+
 export type RevenuePeriod = 'today' | 'week' | 'month';
 
 export interface RevenueSnapshot {

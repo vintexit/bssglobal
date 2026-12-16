@@ -2,6 +2,9 @@
  * Zone 3 of the 3-zone app shell — floating 64px bottom capsule
  * with the pointer/touch-draggable magnifying water-drop lens.
  *
+ * High-contrast glass capsule in both modes per spec:
+ *   Light: rgba(255,255,255,0.90) · Dark: rgba(15,23,42,0.85), blur(8px).
+ *
  * Lens interaction model:
  *  - drag the drop anywhere on the capsule → nearby tabs magnify
  *    and lift under it (live "water-drop" refraction);
@@ -14,20 +17,21 @@ import {
   ArrowRightLeft,
   Bot,
   Building2,
-  Compass,
+  FileCheck,
   Headphones,
   LayoutDashboard,
   Luggage,
-  MessageCircle,
   PhoneCall,
+  Plane,
   QrCode,
-  Search,
   Server,
+  Sparkles,
   Users,
   Wand2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { PortalId } from '@/types/ecosystem';
+import type { PortalId, Theme } from '@/types/ecosystem';
+import { glassSkin } from '@/shell/glass';
 
 export interface NavItem {
   id: string;
@@ -37,11 +41,11 @@ export interface NavItem {
 
 export const NAV_ITEMS: Record<PortalId, NavItem[]> = {
   client: [
-    { id: 'home', label: 'Home', icon: Compass },
-    { id: 'search', label: 'Search', icon: Search },
+    { id: 'visas', label: 'Visas', icon: FileCheck },
+    { id: 'travel', label: 'Travel', icon: Plane },
+    { id: 'combos', label: 'Combos', icon: Sparkles },
     { id: 'trips', label: 'My Trips', icon: Luggage },
     { id: 'office', label: 'Office', icon: Building2 },
-    { id: 'concierge', label: 'Concierge', icon: MessageCircle },
   ],
   admin: [
     { id: 'dashboard', label: 'Dash', icon: LayoutDashboard },
@@ -50,8 +54,8 @@ export const NAV_ITEMS: Record<PortalId, NavItem[]> = {
     { id: 'overrides', label: 'Overrides', icon: Headphones },
   ],
   cockpit: [
-    { id: 'calls', label: 'Live Calls', icon: PhoneCall },
-    { id: 'skills', label: 'Skills', icon: Wand2 },
+    { id: 'calls', label: 'Calls', icon: PhoneCall },
+    { id: 'skills', label: 'Studio', icon: Wand2 },
     { id: 'handoffs', label: 'Handoffs', icon: ArrowRightLeft },
     { id: 'desk', label: 'Desk', icon: QrCode },
     { id: 'gateway', label: 'Gateway', icon: Server },
@@ -69,13 +73,16 @@ interface LensPos {
 export function BottomNav({
   portal,
   activeTab,
+  theme,
   onSelect,
 }: {
   portal: PortalId;
   activeTab: string;
+  theme: Theme;
   onSelect: (tabId: string) => void;
 }) {
   const items = NAV_ITEMS[portal];
+  const skin = glassSkin(portal === 'client' ? 'light' : theme);
   const barRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef(new Map<string, HTMLElement>());
   const dragRef = useRef<{ startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
@@ -142,7 +149,7 @@ export function BottomNav({
     >
       <div
         ref={barRef}
-        className="relative flex h-full items-center rounded-[32px] border border-white/80 bg-white/88 px-2 shadow-[0_12px_32px_rgba(11,37,69,0.28)] backdrop-blur-[8px]"
+        className={`relative flex h-full items-center rounded-[32px] border px-2 backdrop-blur-[8px] ${skin.navCapsule}`}
       >
         {items.map((item) => {
           const active = item.id === activeTab;
@@ -171,17 +178,17 @@ export function BottomNav({
                 <Icon
                   size={20}
                   strokeWidth={active ? 2.5 : 2}
-                  className={active ? 'text-[#006CE4]' : 'text-[#0B2545]/70'}
+                  className={active ? skin.navItemActive : skin.navItemIdle}
                 />
                 <span
                   className={`max-w-full truncate text-[10px] font-semibold leading-none ${
-                    active ? 'text-[#006CE4]' : 'text-[#0B2545]/70'
+                    active ? skin.navItemActive : skin.navItemIdle
                   }`}
                 >
                   {item.label}
                 </span>
               </span>
-              {active && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-[#006CE4]" />}
+              {active && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-current opacity-80" />}
             </button>
           );
         })}
@@ -191,9 +198,11 @@ export function BottomNav({
           <div
             data-testid="water-drop-lens"
             role="presentation"
-            className={`absolute z-20 rounded-full border-2 border-white/70 bg-white/25 shadow-[inset_0_2px_8px_rgba(255,255,255,0.95),inset_0_-6px_12px_rgba(255,255,255,0.28),0_10px_26px_rgba(11,37,69,0.32)] backdrop-blur-[2.5px] ${
-              dragging ? 'cursor-grabbing' : 'cursor-grab'
-            }`}
+            className={`absolute z-20 rounded-full border-2 backdrop-blur-[2.5px] ${
+              skin.isDark
+                ? 'border-white/40 bg-white/15 shadow-[inset_0_2px_8px_rgba(255,255,255,0.35),inset_0_-6px_12px_rgba(255,255,255,0.12),0_10px_26px_rgba(0,0,0,0.5)]'
+                : 'border-white/70 bg-white/25 shadow-[inset_0_2px_8px_rgba(255,255,255,0.95),inset_0_-6px_12px_rgba(255,255,255,0.28),0_10px_26px_rgba(11,37,69,0.32)]'
+            } ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
             style={{
               width: LENS_SIZE,
               height: LENS_SIZE,

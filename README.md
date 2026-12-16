@@ -34,11 +34,11 @@ department-scoped RBAC (UI + SQL), and a CI-gated test harness.
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
-| Portal | Screens today | Ships next |
-| --- | --- | --- |
-| **BSS Global Client** | search hero, destination grid, Zero-Hassle apply, office QR booking, trips tracker | OCR wizard, PDF voucher previews, concierge drawer |
-| **Super Admin Glass** | live revenue (Today/Week/Month), attendance radar, AI brain stub | liquid-glass system, voice-call sheet, founder autopilot |
-| **AI Call & RBAC Cockpit** | telemetry, call cards, skill studio (role-gated), handoffs, desk, gateway | live transcripts, whisper/warm-transfer, config modals |
+| Portal | Screens (all working) |
+| --- | --- |
+| **BSS Global Client** | Atlys-style 55+ country directory + visa detail drawer (feeMath breakdown), ShareTrip-style flights & hotels hub, all-inclusive combo deals, Zero-Hassle wizard (AI-OCR simulator, clickable doc previews, secure checkout), My Trips pizza tracker, Office QR booking (real scannable QR passes), floating Sara/Rafi concierge drawer (chat + simulated voice) |
+| **Super Admin Glass** | Reflective liquid-glass Light/Dark canvas (orbs + grid), Master Brain voice hotline (waveform, live prompts), Founder voice-clone autopilot with disclosure + kill-switch, financial chart (Today/Week/Month bars), attendance & activity radar, escalation override, live role access matrix (grant/revoke) |
+| **AI Call & RBAC Cockpit** | High-contrast capsule nav + water-drop lens, live call cards with streaming transcript sheet (Listen Live · Whisper · Warm Transfer — RBAC-gated), Skill Studio configure modal (skills/languages/tone + visa-law sync), department-filtered handoff queue with resolve drawer, office desk QR check-in + 30-second AI briefs, API & SIP gateway registry with simulated health checks (Super Admin exclusive) |
 
 ## Shared state model (cross-portal live sync)
 
@@ -134,13 +134,16 @@ Vite inlines every `VITE_*` variable into the public browser bundle.
 ├── supabase/migrations/            # 9 tables + department-scoped RLS
 ├── src/
 │   ├── types/ecosystem.ts          # 9 core entities, strict TS interfaces
-│   ├── data/fixtures.ts            # clearly-isolated DEMO data (50+ countries)
+│   ├── data/fixtures.ts            # clearly-isolated DEMO data (55 countries + travel inventory)
 │   ├── services/
 │   │   ├── apiGateway.ts           # single shared-state boundary + RBAC
 │   │   ├── feeMath.ts              # deterministic pricing/revenue math
 │   │   └── useEcosystem.ts         # useSyncExternalStore React binding
-│   ├── shell/                      # 3-zone shell, header, water-drop nav
-│   └── portals/                    # Client · Admin · Cockpit screens
+│   ├── shell/                      # 3-zone shell, liquid-glass tokens, water-drop nav
+│   └── portals/
+│       ├── client/                 # directory · wizard · travel hub · combos · trips · QR · concierge
+│       ├── admin/                  # master brain · autopilot · financials · radar · role matrix
+│       └── cockpit/                # calls · skill studio · handoffs · desk · gateway
 └── tests/
     ├── unit/                       # vitest: fee math, RBAC, cross-portal sync
     └── e2e/                        # playwright: 360px/430px viewport shell
