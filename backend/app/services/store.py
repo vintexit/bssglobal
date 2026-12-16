@@ -23,7 +23,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.core.config import get_settings
-from app.services import seed_data
+from app.services import agency_seed, seed_data
 from app.services.fee_math import compute_revenue_snapshot
 
 Role = str  # canonical: super_admin | senior_manager | work_permit_officer | visa_consultant | client
@@ -75,6 +75,8 @@ class InMemoryStore:
         self.payments: dict[str, dict] = {}
         self.whatsapp_log: list[dict] = []
         self.order_sequence = 0
+        # Agency operational engines (Modules A–C): generic id-keyed collections.
+        self.agency: dict[str, dict[str, dict]] = {}
         self.seed()
 
     # ── seeding ────────────────────────────────────────────────
@@ -243,6 +245,17 @@ class InMemoryStore:
             self.permission_overrides = {}
             self.payments = {}
             self.whatsapp_log = []
+            self.agency = {
+                "employers": {r["id"]: copy.deepcopy(r) for r in agency_seed.EMPLOYERS},
+                "file_cases": {r["id"]: copy.deepcopy(r) for r in agency_seed.FILE_CASES},
+                "installments": {r["id"]: copy.deepcopy(r) for r in agency_seed.INSTALLMENTS},
+                "renewals": {r["id"]: copy.deepcopy(r) for r in agency_seed.RENEWALS},
+                "inbox_threads": {r["id"]: copy.deepcopy(r) for r in agency_seed.INBOX_THREADS},
+                "audit_log": {r["id"]: copy.deepcopy(r) for r in agency_seed.AUDIT_LOG},
+                "vault_documents": {},
+                "refusal_analyses": {},
+                "evisa_sessions": {},
+            }
 
     # ── countries ──────────────────────────────────────────────
     def list_countries(self) -> list[dict]:
@@ -251,6 +264,30 @@ class InMemoryStore:
     def get_country(self, iso2: str) -> dict | None:
         target = iso2.upper()
         return copy.deepcopy(next((c for c in self.countries if c["iso2"] == target), None))
+
+    # ── agency operational collections (Modules A–C) ───────────
+    def list_agency(self, collection: str) -> list[dict]:
+        with self._lock:
+            rows = list(self.agency.setdefault(collection, {}).values())
+        return sorted(copy.deepcopy(rows), key=lambda r: str(r.get("id", "")))
+
+    def get_agency(self, collection: str, item_id: str) -> dict | None:
+        with self._lock:
+            row = self.agency.setdefault(collection, {}).get(item_id)
+        return copy.deepcopy(row)
+
+    def insert_agency(self, collection: str, record: dict) -> dict:
+        with self._lock:
+            bucket = self.agency.setdefault(collection, {})
+            bucket[record["id"]] = copy.deepcopy(record)
+        return copy.deepcopy(record)
+
+    def update_agency(self, collection: str, item_id: str, **fields: Any) -> dict:
+        with self._lock:
+            bucket = self.agency.setdefault(collection, {})
+            row = bucket[item_id]
+            row.update(fields)
+        return copy.deepcopy(row)
 
     # ── users / permissions ────────────────────────────────────
     def list_users(self) -> list[dict]:

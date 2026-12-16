@@ -12,7 +12,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
-from app.routers import admin, applications, handoffs, voice_swarm, webhooks
+from app.routers import admin, applications, b2b, documents, evisa_bot, files, handoffs, inbox, voice_swarm, webhooks
 from app.models.schemas import HealthResponse
 from app.services.store import get_store
 
@@ -41,6 +41,11 @@ def create_app() -> FastAPI:
     app.include_router(handoffs.router)
     app.include_router(admin.router)
     app.include_router(webhooks.router)
+    app.include_router(documents.router)
+    app.include_router(evisa_bot.router)
+    app.include_router(b2b.router)
+    app.include_router(files.router)
+    app.include_router(inbox.router)
 
     @app.get("/health", response_model=HealthResponse, tags=["meta"])
     def health() -> dict:
@@ -74,7 +79,7 @@ def create_app() -> FastAPI:
             "name": settings.app_name,
             "docs": "/docs",
             "health": "/health",
-            "routers": ["/applications", "/voice-swarm", "/handoffs", "/admin", "/webhooks"],
+            "routers": ["/applications", "/voice-swarm", "/handoffs", "/admin", "/webhooks", "/documents", "/evisa-bot", "/b2b", "/files", "/inbox"],
         }
 
     return app

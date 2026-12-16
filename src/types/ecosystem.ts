@@ -187,7 +187,8 @@ export type FulfillmentAssetKind =
   | 'travel_itinerary'
   | 'cover_letter'
   | 'certified_translation'
-  | 'legalization';
+  | 'legalization'
+  | 'evisa_pdf';
 
 export interface FulfillmentAsset {
   id: string;
@@ -401,4 +402,184 @@ export interface RevenueSnapshot {
   netProfitUsd: number;
   /** 0..1, derived as netProfitUsd / grossRevenueUsd. */
   margin: number;
+}
+
+// ════════════════════════════════════════════════════════════
+// Agency operational engines (Modules A–C)
+// ════════════════════════════════════════════════════════════
+
+// ── Module A: Document vault + AI screening + refusal rescue ──
+
+export type VaultDocKind = 'passport' | 'photo' | 'bank_statement' | 'nid' | 'refusal_letter';
+
+export interface ScreeningFlag {
+  id: string;
+  severity: 'blocker' | 'warning' | 'info';
+  code: string;
+  /** Actionable applicant-facing message, e.g. "Re-upload Required: …". */
+  message: string;
+}
+
+export interface ScreeningResult {
+  passed: boolean;
+  flags: ScreeningFlag[];
+  checkedAt: IsoTimestamp;
+  /** Deterministic simulated OCR extraction (demo engine, clearly labeled). */
+  extractedName: string | null;
+}
+
+export interface VaultDocument {
+  id: string;
+  kind: VaultDocKind;
+  fileName: string;
+  fileSize: number;
+  fileType: string;
+  uploadedAt: IsoTimestamp;
+  /** Data URL preview for images; null for PDFs. */
+  previewDataUrl: string | null;
+  screening: ScreeningResult;
+}
+
+export interface RefusalAnalysis {
+  id: string;
+  iso2: string;
+  countryName: string;
+  applicantName: string;
+  clause: string;
+  clauseLabel: string;
+  diagnosis: string;
+  rebuttalLetter: string;
+  evidenceChecklist: string[];
+  createdAt: IsoTimestamp;
+}
+
+export interface ApprovalFactor {
+  label: string;
+  impact: number;
+  note: string;
+}
+
+export interface ApprovalScore {
+  /** 0–99 exact pre-submission approval probability. */
+  score: number;
+  band: 'High Approval Chance' | 'Moderate' | 'Risk';
+  factors: ApprovalFactor[];
+  recommendations: string[];
+}
+
+// ── Module B: Autonomous e-Visa browser agent ──
+
+export type EVisaBotStatus =
+  | 'queued'
+  | 'running'
+  | 'awaiting_approval'
+  | 'submitted'
+  | 'polling'
+  | 'delivered'
+  | 'failed';
+
+export interface EVisaBotStep {
+  at: IsoTimestamp;
+  label: string;
+  detail: string;
+}
+
+export interface EVisaBotSession {
+  id: string;
+  iso2: string;
+  countryName: string;
+  applicantName: string;
+  applicationId: string | null;
+  status: EVisaBotStatus;
+  steps: EVisaBotStep[];
+  createdAt: IsoTimestamp;
+  /** Live browser-viewport preview caption for the cockpit console. */
+  viewportCaption: string;
+}
+
+// ── Module C: B2B ledger, file lifecycle, installments, radar, inbox ──
+
+export interface B2BEmployer {
+  id: string;
+  name: string;
+  country: string;
+  sector: string;
+  quotaTotal: number;
+  quotaUsed: number;
+  demandLetter: 'received' | 'pending' | 'expired';
+  batches: number;
+  commissionBalanceUsd: number;
+  status: 'active' | 'paused';
+}
+
+export type FileStage =
+  | 'docs_uploaded'
+  | 'fraud_screened'
+  | 'form_filled'
+  | 'filed'
+  | 'delivered';
+
+export const FILE_STAGES: readonly FileStage[] = [
+  'docs_uploaded',
+  'fraud_screened',
+  'form_filled',
+  'filed',
+  'delivered',
+];
+
+export interface OfficeFileCase {
+  id: string;
+  applicationId: string;
+  clientName: string;
+  clientPhone: string;
+  stage: FileStage;
+  assignedOfficerUserId: string;
+  slaDueAt: IsoTimestamp;
+  updatedAt: IsoTimestamp;
+}
+
+export interface InstallmentPlan {
+  id: string;
+  applicationId: string;
+  clientName: string;
+  totalUsd: number;
+  /** 30% / 40% / 30% milestone schedule. */
+  schedule: { pct: number; dueAt: IsoTimestamp; paidAt: IsoTimestamp | null }[];
+  remindersSent: number;
+}
+
+export interface RenewalRadarItem {
+  id: string;
+  clientName: string;
+  kind: 'passport' | 'visa';
+  iso2: string;
+  expiresAt: IsoTimestamp;
+}
+
+export interface InboxMessage {
+  id: string;
+  direction: 'in' | 'out';
+  from: string;
+  text: string;
+  at: IsoTimestamp;
+  /** Set when the message carries an uploaded document. */
+  attachmentKind: VaultDocKind | null;
+  syncedToVault: boolean;
+}
+
+export interface InboxThread {
+  id: string;
+  clientName: string;
+  clientPhone: string;
+  channel: 'whatsapp';
+  messages: InboxMessage[];
+  unread: number;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  at: IsoTimestamp;
+  actorLabel: string;
+  action: string;
+  detail: string;
 }

@@ -24,6 +24,7 @@ import { AuthModal } from '@/portals/client/AuthModal';
 import { ComboDeals } from '@/portals/client/ComboDeals';
 import { ConciergeDrawer } from '@/portals/client/ConciergeDrawer';
 import { CountryVisaPage } from '@/portals/client/CountryVisaPage';
+import DocumentVaultPanel from '@/portals/client/DocumentVaultPanel';
 import { MyTrips } from '@/portals/client/MyTrips';
 import { OfficeQRTab } from '@/portals/client/OfficeQRTab';
 import { TravelHub } from '@/portals/client/TravelHub';
@@ -123,6 +124,23 @@ export function ClientPortal({
           {activeTab === 'travel' && <TravelHub showToast={showToast} />}
           {activeTab === 'combos' && <ComboDeals gateway={gateway} onBook={(combo) => setWizard({ mode: 'combo', combo })} />}
           {activeTab === 'trips' && (user ? <MyTrips gateway={gateway} /> : <LoginPrompt what="your trips" />)}
+          {activeTab === 'documents' &&
+            (user ? (
+              <section data-testid="client-documents">
+                <h2 className="text-[16px] font-extrabold text-[#0B2545]">My Documents</h2>
+                <p className="mt-0.5 text-[11.5px] font-semibold text-[#0B2545]/60">
+                  Upload once — our AI screens every file and the embassy pack builds itself.
+                </p>
+                <div className="mt-3 rounded-[18px] border border-[#0B2545]/10 bg-[#0B2545] p-3.5">
+                  <DocumentVaultPanel
+                    gateway={gateway}
+                    applicantName={user.fullName}
+                  />
+                </div>
+              </section>
+            ) : (
+              <LoginPrompt what="your documents" />
+            ))}
           {activeTab === 'office' &&
             (user ? <OfficeQRTab gateway={gateway} showToast={showToast} /> : <LoginPrompt what="your Office QR history" />)}
         </>

@@ -20,8 +20,10 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { ApiGateway } from '@/services/apiGateway';
+import { simulatedExtractedName } from '@/services/engines';
 import { computeComboQuote, computeVisaQuote } from '@/services/feeMath';
 import { Modal, Sheet, Switch } from '@/shell/ui';
+import DocumentVaultPanel from '@/portals/client/DocumentVaultPanel';
 import type {
   ApplicantProfile,
   Application,
@@ -107,7 +109,19 @@ export function ApplicationWizard({
     setScanning(true);
     setError(null);
     setTimeout(() => {
-      setForm(OCR_DEMO);
+      // Real uploaded passport in the vault → derive the applicant name from
+      // the file; otherwise fall back to the demo OCR fill.
+      const passportDoc = gateway
+        .getState()
+        .vaultDocuments.filter((d) => d.kind === 'passport')
+        .at(-1);
+      const extracted = passportDoc
+        ? simulatedExtractedName(
+            { fileName: passportDoc.fileName, fileSize: passportDoc.fileSize, fileType: passportDoc.fileType },
+            form.fullName || OCR_DEMO.fullName,
+          )
+        : null;
+      setForm(extracted ? { ...OCR_DEMO, fullName: extracted } : OCR_DEMO);
       setScanning(false);
       setScanned(true);
     }, 700);
@@ -226,12 +240,31 @@ export function ApplicationWizard({
             </div>
           </div>
 
-          {/* ── Step 2: Zero-Hassle package ────────────────────── */}
+          {/* ── Step 2: real document vault + AI fraud screening ─── */}
+          <div className="rounded-2xl border border-[#0B2545]/10 bg-[#0B2545] p-3">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-white/60">
+                2 · Document Vault — AI Screening
+              </div>
+              <span className="rounded-full border border-white/15 px-2 py-0.5 text-[9.5px] font-bold text-white/70">
+                PDF · JPG · PNG
+              </span>
+            </div>
+            <DocumentVaultPanel
+              gateway={gateway}
+              compact
+              applicantName={form.fullName || 'the applicant'}
+              passportExpiry={form.passportExpiry}
+              dateOfBirth={form.dateOfBirth}
+            />
+          </div>
+
+          {/* ── Step 3: Zero-Hassle package ────────────────────── */}
           <div className="mt-3 rounded-2xl border border-[#0B2545]/10 bg-[#F4F7FB] p-3">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-wide text-[#0B2545]/55">
-                  2 · Arrange All Travel Docs For Me
+                  3 · Arrange All Travel Docs For Me
                 </div>
                 <div className="text-[10px] font-semibold text-[#0B2545]/50">
                   Zero-Hassle All-Inclusive Package
@@ -276,7 +309,7 @@ export function ApplicationWizard({
           {/* ── Step 3: breakdown + checkout ───────────────────── */}
           <div className="mt-3 rounded-2xl border border-[#0B2545]/10 bg-white p-3">
             <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-[#0B2545]/55">
-              <Sparkles size={12} className="text-[#F97316]" /> 3 · Your All-Inclusive Price
+              <Sparkles size={12} className="text-[#F97316]" /> 4 · Your All-Inclusive Price
             </div>
             {breakdown.lines.map((line) => (
               <div key={line.label} className="mt-1 flex justify-between text-[11px] font-semibold text-[#0B2545]/75">

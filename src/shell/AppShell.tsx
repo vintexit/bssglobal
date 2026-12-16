@@ -87,6 +87,7 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
         onSwitchPortal={onSwitchPortal}
         onSwitchRole={onSwitchRole}
         onToggleTheme={onToggleTheme}
+        onSelectTab={onSelectTab}
       />
 
       {/* Zone 2 — the single scrollable viewport */}
