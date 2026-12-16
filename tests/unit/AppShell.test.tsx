@@ -1,10 +1,21 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createEcosystem } from '@/services/apiGateway';
 import { AppShell } from '@/shell/AppShell';
 
 afterEach(cleanup);
+
+// jsdom keeps window.location across tests — reset to the client URL.
+beforeEach(() => {
+  window.history.replaceState({}, '', '/');
+});
+
+/** Simulate a URL change (bookmarks, back/forward) via the popstate router. */
+function goTo(path: string) {
+  window.history.pushState({}, '', path);
+  fireEvent.popState(window);
+}
 
 describe('AppShell — 3-zone mobile-first layout', () => {
   it('renders the fixed header, scrollable viewport, and floating nav capsule', () => {
@@ -15,23 +26,57 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     expect(screen.getByTestId('scroll-viewport')).toBeTruthy();
     expect(screen.getByTestId('bottom-nav')).toBeTruthy();
     expect(screen.getByTestId('water-drop-lens')).toBeTruthy();
-
-    for (const id of ['client', 'admin', 'cockpit']) {
-      expect(screen.getByTestId(`portal-segment-${id}`)).toBeTruthy();
-    }
   });
 
-  it('switching portals swaps content and nav tabs while sharing state', () => {
+  it('keeps the client site clean — no portal buttons, role, or theme controls', () => {
     const gateway = createEcosystem();
     render(<AppShell gateway={gateway} />);
 
-    fireEvent.click(screen.getByTestId('portal-segment-cockpit'));
+    // Client site is public-facing: zero internal tooling in the header.
+    expect(screen.queryByTestId('role-switcher')).toBeNull();
+    expect(screen.queryByTestId('theme-toggle')).toBeNull();
+    expect(screen.queryByTestId('portal-link-admin')).toBeNull();
+    expect(screen.queryByTestId('portal-link-cockpit')).toBeNull();
+
+    // Staff tools appear only on the staff portals (separate URLs).
+    goTo('/admin');
+    for (const id of ['client', 'admin', 'cockpit']) {
+      expect(screen.getByTestId(`portal-link-${id}`)).toBeTruthy();
+    }
+    expect(screen.getByTestId('role-switcher')).toBeTruthy();
+    expect(screen.getByTestId('theme-toggle')).toBeTruthy();
+  });
+
+  it('portals live at separate URLs and stay in sync with the address bar', () => {
+    const gateway = createEcosystem();
+    render(<AppShell gateway={gateway} />);
+
+    goTo('/cockpit');
     expect(gateway.getState().session.activePortal).toBe('cockpit');
     expect(screen.getByTestId('nav-item-calls')).toBeTruthy();
     expect(screen.getByTestId('nav-item-gateway')).toBeTruthy();
 
-    fireEvent.click(screen.getByTestId('portal-segment-admin'));
+    goTo('/admin');
+    expect(gateway.getState().session.activePortal).toBe('admin');
     expect(screen.getByTestId('revenue-period-today')).toBeTruthy();
+
+    goTo('/');
+    expect(gateway.getState().session.activePortal).toBe('client');
+    expect(screen.getByTestId('client-open-wizard')).toBeTruthy();
+  });
+
+  it('staff portal links navigate client-side and update the URL', () => {
+    const gateway = createEcosystem();
+    render(<AppShell gateway={gateway} />);
+    goTo('/admin');
+
+    fireEvent.click(screen.getByTestId('portal-link-cockpit'));
+    expect(gateway.getState().session.activePortal).toBe('cockpit');
+    expect(window.location.pathname).toBe('/cockpit');
+
+    fireEvent.click(screen.getByTestId('portal-link-client'));
+    expect(gateway.getState().session.activePortal).toBe('client');
+    expect(window.location.pathname).toBe('/');
   });
 
   it('runs the wizard with OCR scan and syncs the order to admin revenue', async () => {
@@ -57,7 +102,7 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     expect(gateway.getState().applications).toHaveLength(before + 1);
 
     // Cross-portal live sync: Admin revenue reflects the new order
-    fireEvent.click(screen.getByTestId('portal-segment-admin'));
+    goTo('/admin');
     const snapshot = gateway.getRevenueSnapshot('today');
     expect(snapshot.grossRevenueUsd).toBeGreaterThan(164800);
   });
@@ -65,8 +110,8 @@ describe('AppShell — 3-zone mobile-first layout', () => {
   it('gates the API Gateway tab by role', async () => {
     const gateway = createEcosystem();
     render(<AppShell gateway={gateway} />);
+    goTo('/cockpit');
 
-    fireEvent.click(screen.getByTestId('portal-segment-cockpit'));
     fireEvent.click(screen.getByTestId('nav-item-gateway'));
     // default session role is super_admin → gateway registry visible
     expect(screen.getByText(/Supabase PostgreSQL/)).toBeTruthy();
@@ -85,7 +130,7 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     // Client portal is daylight — no theme toggle
     expect(screen.queryByTestId('theme-toggle')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('portal-segment-admin'));
+    goTo('/admin');
     expect(gateway.getState().session.theme).toBe('light');
     fireEvent.click(screen.getByTestId('theme-toggle'));
     expect(gateway.getState().session.theme).toBe('dark');

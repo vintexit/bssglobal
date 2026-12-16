@@ -9,6 +9,7 @@
 
 import { useEffect } from 'react';
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 
 // ── Client daylight primitives ──────────────────────────────
@@ -77,7 +78,7 @@ function Scrim({ onClose, children, align }: { onClose: () => void; children: Re
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  return (
+  return createPortal(
     <div
       className={`fixed inset-0 z-50 flex ${align === 'bottom' ? 'items-end' : 'items-center'} justify-center bg-[#0B2545]/45 p-3 backdrop-blur-[2px]`}
       data-testid="overlay-scrim"
@@ -87,7 +88,8 @@ function Scrim({ onClose, children, align }: { onClose: () => void; children: Re
       <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[430px]">
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -115,6 +117,7 @@ export function Sheet({
           <button
             type="button"
             aria-label="Close"
+            data-testid="dialog-close"
             onClick={onClose}
             className="grid h-8 w-8 place-items-center rounded-full border border-[#0B2545]/12 bg-[#F4F7FB] text-[#0B2545]"
           >
@@ -151,6 +154,7 @@ export function Modal({
           <button
             type="button"
             aria-label="Close"
+            data-testid="dialog-close"
             onClick={onClose}
             className="grid h-8 w-8 place-items-center rounded-full border border-[#0B2545]/12 bg-[#F4F7FB] text-[#0B2545]"
           >
@@ -195,7 +199,7 @@ export function Switch({
 }
 
 export function Toast({ message, tone = 'green' }: { message: string; tone?: 'green' | 'coral' }) {
-  return (
+  return createPortal(
     <div
       data-testid="toast"
       className={`pointer-events-none fixed bottom-[96px] left-1/2 z-[60] w-[calc(100%-48px)] max-w-[400px] -translate-x-1/2 rounded-2xl px-4 py-2.5 text-center text-[12px] font-bold shadow-[0_16px_40px_rgba(11,37,69,0.3)] ${
@@ -203,6 +207,7 @@ export function Toast({ message, tone = 'green' }: { message: string; tone?: 'gr
       }`}
     >
       {message}
-    </div>
+    </div>,
+    document.body,
   );
 }

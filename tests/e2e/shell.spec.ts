@@ -77,16 +77,27 @@ for (const viewport of VIEWPORTS) {
       expect(lastBox.y + lastBox.height).toBeGreaterThanOrEqual(headerBox.y + headerBox.height - 1);
     });
 
-    test('portal switcher swaps all three portals', async ({ page }) => {
-      await page.goto('/');
-
-      await page.getByTestId('portal-segment-cockpit').click();
+    test('portals live at separate URLs and staff links navigate between them', async ({ page }) => {
+      // Each portal has its own address — no internal portal buttons on the client site.
+      await page.goto('/cockpit');
       await expect(page.getByTestId('call-card').first()).toBeVisible();
 
-      await page.getByTestId('portal-segment-admin').click();
+      await page.goto('/admin');
       await expect(page.getByTestId('revenue-period-today')).toBeVisible();
+      // client site exposes no portal/role controls
+      await page.goto('/');
+      await expect(page.getByTestId('client-open-wizard')).toBeVisible();
+      await expect(page.getByTestId('role-switcher')).toHaveCount(0);
+      await expect(page.getByTestId('portal-link-admin')).toHaveCount(0);
 
-      await page.getByTestId('portal-segment-client').click();
+      // Staff portal links navigate client-side (SPA state survives)
+      await page.goto('/admin');
+      await page.getByTestId('portal-link-cockpit').click();
+      await expect(page).toHaveURL(/\/cockpit$/);
+      await expect(page.getByTestId('call-card').first()).toBeVisible();
+
+      await page.getByTestId('portal-link-client').click();
+      await expect(page).toHaveURL(/\/$/);
       await expect(page.getByTestId('client-open-wizard')).toBeVisible();
     });
   });
@@ -96,12 +107,11 @@ test.describe('glass portals — theme, RBAC, and wizard flows', () => {
   test.use({ viewport: { width: 430, height: 932 } });
 
   test('light/dark toggle flips the reflective glass canvas', async ({ page }) => {
-    await page.goto('/');
-    await page.getByTestId('portal-segment-admin').click();
+    await page.goto('/admin');
+    await expect(page.getByTestId('theme-toggle')).toBeVisible();
 
     const root = page.locator('[data-theme]').first();
     await expect(root).toHaveAttribute('data-theme', 'light');
-    await expect(page.getByTestId('theme-toggle')).toBeVisible();
 
     await page.getByTestId('theme-toggle').click();
     await expect(root).toHaveAttribute('data-theme', 'dark');
@@ -111,8 +121,7 @@ test.describe('glass portals — theme, RBAC, and wizard flows', () => {
   });
 
   test('RBAC: super admin sees gateway registry, consultant sees the lock', async ({ page }) => {
-    await page.goto('/');
-    await page.getByTestId('portal-segment-cockpit').click();
+    await page.goto('/cockpit');
     await page.getByTestId('nav-item-gateway').click();
     await expect(page.getByText(/Supabase PostgreSQL/)).toBeVisible();
 
