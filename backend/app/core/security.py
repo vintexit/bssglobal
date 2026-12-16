@@ -1,0 +1,195 @@
+"""
+JWT verification + Role-Based Access Control (RBAC) guards.
+
+Roles (per spec): super_admin · senior_manager · work_permit_officer ·
+visa_consultant · client. Guards are FastAPI dependencies built by
+`require_permission(...)`, mirroring the frontend ROLE_PERMISSIONS map
+and the Postgres RLS policies in supabase/migrations/001.
+"""
+
+from __future__ import annotations
+
+from enum import Enum
+from typing import Callable
+
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from jose import JWTError, jwt
+
+from app.core.config import get_settings
+
+_bearer = HTTPBearer(auto_error=False)
+
+
+class Role(str, Enum):
+    super_admin = "super_admin"
+    senior_manager = "senior_manager"
+    work_permit_officer = "work_permit_officer"
+    visa_consultant = "visa_consultant"
+    client = "client"
+
+
+class Permission(str, Enum):
+    create_order = "create_order"
+    book_office_slot = "book_office_slot"
+    resolve_handoff = "resolve_handoff"
+    view_department_handoffs = "view_department_handoffs"
+    view_all_handoffs = "view_all_handoffs"
+    listen_live = "listen_live"
+    whisper_to_ai = "whisper_to_ai"
+    warm_transfer = "warm_transfer"
+    edit_ai_skills = "edit_ai_skills"
+    sync_visa_laws = "sync_visa_laws"
+    view_financials = "view_financials"
+    view_staff_activity = "view_staff_activity"
+    manage_staff_access = "manage_staff_access"
+    view_api_gateway = "view_api_gateway"
+
+
+_STAFF: frozenset[Permission] = frozenset(
+    {
+        Permission.create_order,
+        Permission.book_office_slot,
+        Permission.resolve_handoff,
+        Permission.view_department_handoffs,
+        Permission.listen_live,
+    }
+)
+
+_MANAGERS: frozenset[Permission] = _STAFF | frozenset(
+    {
+        Permission.view_financials,
+        Permission.view_staff_activity,
+        Permission.view_all_handoffs,
+        Permission.edit_ai_skills,
+        Permission.sync_visa_laws,
+        Permission.whisper_to_ai,
+        Permission.warm_transfer,
+    }
+)
+
+ROLE_PERMISSIONS: dict[Role, frozenset[Permission]] = {
+    Role.super_admin: _MANAGERS | frozenset({Permission.manage_staff_access, Permission.view_api_gateway}),
+    Role.senior_manager: _MANAGERS,
+    Role.work_permit_officer: _STAFF,
+    Role.visa_consultant: _STAFF,
+    Role.client: frozenset({Permission.create_order, Permission.book_office_slot}),
+}
+
+DEFAULT_DEPARTMENT: dict[Role, str] = {
+    Role.super_admin: "management",
+    Role.senior_manager: "client_care",
+    Role.work_permit_officer: "work_permit_b2b",
+    Role.visa_consultant: "visa_ops",
+    Role.client: "external",
+}
+
+
+class CurrentUser:
+    def __init__(self, user_id: str, role: Role, department: str, email: str = "") -> None:
+        self.id = user_id
+        self.role = role
+        self.department = department
+        self.email = email
+
+    def base_permissions(self) -> set[Permission]:
+        return set(ROLE_PERMISSIONS[self.role])
+
+    def has_permission(self, action: Permission) -> bool:
+        perms = self.base_permissions()
+        # Live per-user overrides (granted/revoked via the admin role matrix).
+        from app.services.store import get_store  # local import avoids a cycle
+
+        overrides = get_store().get_permission_overrides(self.id)
+        granted = overrides.get(action.value)
+        if granted is True:
+            perms.add(action)
+        elif granted is False:
+            perms.discard(action)
+        return action in perms
+
+    def to_dict(self) -> dict:
+        return {"id": self.id, "role": self.role.value, "department": self.department, "email": self.email}
+
+
+def create_access_token(
+    *,
+    sub: str,
+    role: Role,
+    department: str | None = None,
+    email: str = "",
+) -> str:
+    """Mint an HS256 access token (used by tests and any local auth shim)."""
+    settings = get_settings()
+    payload = {
+        "sub": sub,
+        "role": role.value,
+        "department": department or DEFAULT_DEPARTMENT[role],
+        "email": email,
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_token(token: str) -> dict:
+    settings = get_settings()
+    try:
+        return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    except JWTError as exc:  # expired, malformed, bad signature
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {exc}") from exc
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> CurrentUser:
+    settings = get_settings()
+    if credentials is None or not credentials.credentials:
+        if settings.allow_anonymous and settings.environment != "production":
+            return CurrentUser(
+                user_id="usr-anonymous",
+                role=Role(settings.demo_default_role),
+                department=DEFAULT_DEPARTMENT[Role(settings.demo_default_role)],
+                email="anonymous@bssglobal.demo",
+            )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing bearer token")
+
+    claims = decode_token(credentials.credentials)
+    try:
+        role = Role(claims.get("role", ""))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unknown role in token") from exc
+    return CurrentUser(
+        user_id=str(claims.get("sub", "usr-unknown")),
+        role=role,
+        department=str(claims.get("department") or DEFAULT_DEPARTMENT[role]),
+        email=str(claims.get("email", "")),
+    )
+
+
+def require_permission(action: Permission) -> Callable[..., CurrentUser]:
+    """FastAPI dependency factory enforcing one RBAC permission."""
+
+    def checker(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+        if not user.has_permission(action):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"RBAC denied: role '{user.role.value}' lacks permission '{action.value}'",
+            )
+        return user
+
+    return checker
+
+
+def require_roles(*roles: Role) -> Callable[..., CurrentUser]:
+    """FastAPI dependency factory restricting to explicit roles."""
+
+    allowed = set(roles)
+
+    def checker(user: CurrentUser = Depends(get_current_user)) -> CurrentUser:
+        if user.role not in allowed:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"RBAC denied: role '{user.role.value}' not in {[r.value for r in allowed]}",
+            )
+        return user
+
+    return checker

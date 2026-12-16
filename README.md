@@ -76,6 +76,10 @@ Enforced twice: in `apiGateway` (UI gating + command guards) and in Postgres RLS
 ```bash
 npm install
 npm run dev        # http://localhost:5173
+
+# Optional — run the live FastAPI orchestrator (demo mode needs nothing):
+cd backend && python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000   # docs at /docs
 ```
 
 | Script | What it does |
@@ -86,6 +90,7 @@ npm run dev        # http://localhost:5173
 | `npm run typecheck` | `tsc --noEmit` (strict mode) |
 | `npm test` | Vitest unit/integration suite |
 | `npm run test:e2e` | build + Playwright viewport suite (360px / 430px) |
+| `cd backend && pytest` | FastAPI suite: RBAC enforcement, order→profit, handoff resolution |
 
 ## Environment variables
 
@@ -94,16 +99,21 @@ Vite inlines every `VITE_*` variable into the public browser bundle.
 
 | Client-safe (bundled) | Server-only (FastAPI / workers) |
 | --- | --- |
-| `VITE_API_BASE_URL` | `SUPABASE_SERVICE_ROLE_KEY`, `TWILIO_*`, `LIVEKIT_*` |
-| `VITE_SUPABASE_URL` | `ELEVENLABS_*`, `DEEPGRAM_*`, `OPENAI_*`, `ANTHROPIC_*` |
-| `VITE_SUPABASE_ANON_KEY` | `AMADEUS_*`, `ALLIANZ_API_KEY`, `SSLCOMMERZ_*`, `STRIPE_*`, `WHATSAPP_*` |
+| `VITE_API_BASE_URL` (unset = demo/offline; set = live API mode) | `SUPABASE_SERVICE_ROLE_KEY`, `TWILIO_*`, `LIVEKIT_*` |
+| `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (Realtime sync) | `ELEVENLABS_*`, `DEEPGRAM_*`, `OPENAI_*`, `ANTHROPIC_*` |
+| `VITE_API_TOKEN` (optional bearer) | `AMADEUS_*`, `ALLIANZ_API_KEY`, `SSLCOMMERZ_*`, `STRIPE_*`, `WHATSAPP_*` |
+
+The frontend stays **seamless** across modes: with `VITE_API_BASE_URL` unset the
+reactive demo store works fully offline; when set, every command automatically
+also writes to the FastAPI orchestrator and Supabase Realtime keeps all
+browsers reconciled — same method signatures, same UI.
 
 ## Integration matrix — stubbed vs live
 
 | Capability | Vendor / stack | Status | Wire point |
 | --- | --- | --- | --- |
-| Database & realtime | Supabase PostgreSQL + pgvector | 🟡 **Schema + RLS ready** (`supabase/migrations/`), client calls stubbed | `apiGateway.ts` `TODO(live-wiring)` |
-| Backend API | FastAPI | 🔴 Stubbed | `apiGateway.ts` command bodies |
+| Database & realtime | Supabase PostgreSQL + pgvector | 🟡 **Schema + RLS ready** (`supabase/migrations/`), realtime fan-out table `realtime_events` | `apiGateway.ts` `connectRealtime()` |
+| Backend API | FastAPI (`/backend`) | 🟢 **Orchestrator live** — orders + auto-fulfillment, voice swarm, handoffs, admin, webhooks | `apiGateway.ts` `isLiveApiMode` pushes |
 | SIP telephony (1,000 ch) | Twilio / Telnyx | 🔴 Stubbed (fixture telemetry) | `fixtures.ts` → call-log stream |
 | Voice swarm | LiveKit WebRTC | 🔴 Stubbed | admin voice-call sheet |
 | Voice clone | ElevenLabs | 🔴 Stubbed | founder autopilot (compliance-gated) |
@@ -119,6 +129,9 @@ Vite inlines every `VITE_*` variable into the public browser bundle.
 - **Vitest** (`tests/unit/`): fee math determinism, the 4-role RBAC matrix,
   department-scoped handoff visibility, and the headline cross-portal sync rules
   (order → revenue → follow-up; office booking → QR pass + appointment).
+- **pytest** (`backend/tests/`): RBAC enforcement per role, order creation →
+  profit calculation → Zero-Hassle auto-fulfillment assets, handoff resolution
+  with department scoping, Master Brain/autopilot kill-switch and webhooks.
 - **Playwright** (`tests/e2e/`): the exact 3-zone shell at **360px and 430px** —
   56px header / 64px capsule geometry, zero overlap, ≥96px bottom clearance,
   zero clipped cards at both scroll extremes.
@@ -131,12 +144,20 @@ Vite inlines every `VITE_*` variable into the public browser bundle.
 ├── .github/workflows/ci.yml        # typecheck · tests · build · e2e
 ├── .env.example                    # client-safe vs server-only secrets
 ├── index.html                      # a11y-safe viewport (zoom enabled, 16px inputs)
-├── supabase/migrations/            # 9 tables + department-scoped RLS
+├── supabase/migrations/            # 9 tables + RLS · realtime_events fan-out
+├── backend/                        # FastAPI orchestrator (server-only secrets)
+│   ├── requirements.txt            # fastapi · uvicorn · supabase · jose · pytest
+│   ├── pytest.ini
+│   ├── app/core/                   # config.py (env secrets) · security.py (JWT + RBAC)
+│   ├── app/models/schemas.py       # camelCase-aliased API schemas
+│   ├── app/services/               # store (memory/Supabase) · fee math · vendor stubs · PDF
+│   ├── app/routers/                # applications · voice_swarm · handoffs · admin · webhooks
+│   └── tests/                      # pytest: RBAC · orders→profit · handoffs · webhooks
 ├── src/
 │   ├── types/ecosystem.ts          # 9 core entities, strict TS interfaces
 │   ├── data/fixtures.ts            # clearly-isolated DEMO data (55 countries + travel inventory)
 │   ├── services/
-│   │   ├── apiGateway.ts           # single shared-state boundary + RBAC
+│   │   ├── apiGateway.ts           # single shared-state boundary + RBAC + live-API mode
 │   │   ├── feeMath.ts              # deterministic pricing/revenue math
 │   │   └── useEcosystem.ts         # useSyncExternalStore React binding
 │   ├── shell/                      # 3-zone shell, liquid-glass tokens, water-drop nav

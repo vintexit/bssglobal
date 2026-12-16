@@ -33,3 +33,10 @@ Thumbs.db
 
 # playwright per-run state
 .last-run.json
+
+# python (backend)
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
