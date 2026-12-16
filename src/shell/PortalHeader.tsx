@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Check,
   ChevronDown,
+  FolderOpen,
   Globe2,
   Headphones,
   LogOut,
@@ -51,6 +52,7 @@ export function PortalHeader({
   onSwitchPortal,
   onSwitchRole,
   onToggleTheme,
+  onSelectTab,
 }: {
   activePortal: PortalId;
   activeRole: StaffRole;
@@ -58,6 +60,7 @@ export function PortalHeader({
   onSwitchPortal: (portal: PortalId) => void;
   onSwitchRole: (role: StaffRole) => void;
   onToggleTheme: () => void;
+  onSelectTab?: (tab: string) => void;
 }) {
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -229,6 +232,18 @@ export function PortalHeader({
                     <div className="text-[12px] font-extrabold text-[#0B2545]">{user.fullName}</div>
                     <div className="truncate text-[10px] font-semibold text-[#0B2545]/55">{user.email || user.phone}</div>
                   </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="account-documents-btn"
+                    onClick={() => {
+                      onSelectTab?.('documents');
+                      setAccountMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12px] font-semibold text-[#0B2545] hover:bg-[#F4F7FB]"
+                  >
+                    <FolderOpen size={13} strokeWidth={2.4} className="text-[#0B2545]/60" /> My Documents
+                  </button>
                   <button
                     type="button"
                     role="menuitem"

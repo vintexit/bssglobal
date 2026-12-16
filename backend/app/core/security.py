@@ -44,6 +44,9 @@ class Permission(str, Enum):
     view_staff_activity = "view_staff_activity"
     manage_staff_access = "manage_staff_access"
     view_api_gateway = "view_api_gateway"
+    manage_b2b = "manage_b2b"
+    manage_files = "manage_files"
+    run_evisa_bot = "run_evisa_bot"
 
 
 _STAFF: frozenset[Permission] = frozenset(
@@ -53,6 +56,8 @@ _STAFF: frozenset[Permission] = frozenset(
         Permission.resolve_handoff,
         Permission.view_department_handoffs,
         Permission.listen_live,
+        Permission.manage_b2b,
+        Permission.manage_files,
     }
 )
 
@@ -65,6 +70,7 @@ _MANAGERS: frozenset[Permission] = _STAFF | frozenset(
         Permission.sync_visa_laws,
         Permission.whisper_to_ai,
         Permission.warm_transfer,
+        Permission.run_evisa_bot,
     }
 )
 

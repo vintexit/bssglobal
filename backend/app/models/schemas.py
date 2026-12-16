@@ -304,3 +304,74 @@ class HealthResponse(ApiModel):
     environment: str
     store: str
     integrations: dict[str, str]
+
+
+# ── Agency operational engines (Modules A–C) ──────────────────
+
+
+class FileMetaIn(ApiModel):
+    file_name: str
+    file_size: int
+    file_type: str = ""
+
+
+class ScreeningContextIn(ApiModel):
+    applicant_name: str = ""
+    passport_expiry: str = ""
+    date_of_birth: str = ""
+
+
+class VaultUploadRequest(ApiModel):
+    kind: str
+    meta: FileMetaIn
+    ctx: ScreeningContextIn = ScreeningContextIn()
+
+
+class RefusalRequest(ApiModel):
+    iso2: str
+    applicant_name: str = ""
+
+
+class ApprovalScoreRequest(ApiModel):
+    passport_validity_months: float = 0
+    travel_history_count: float = 0
+    bank_balance_usd: float = 0
+    employment_years: float = 0
+    prior_refusals: float = 0
+    open_flags: float = 0
+
+
+class EmbassyPackRequest(ApiModel):
+    applicant_name: str
+    iso2: str
+    category_label: str = "Tourist / Short Stay"
+    passport_number: str = ""
+    nationality_iso2: str = "BD"
+    date_of_birth: str = ""
+    passport_expiry: str = ""
+
+
+class EVisaLaunchRequest(ApiModel):
+    iso2: str
+    applicant_name: str
+    application_id: str | None = None
+
+
+class BatchAssignRequest(ApiModel):
+    candidates: int = 5
+
+
+class DemandLetterRequest(ApiModel):
+    status: str
+
+
+class SettlementRequest(ApiModel):
+    usd: float
+
+
+class StageUpdateRequest(ApiModel):
+    stage: str
+
+
+class InstallmentPayRequest(ApiModel):
+    index: int

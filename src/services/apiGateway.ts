@@ -28,29 +28,52 @@ import {
   FIXTURE_VOICE_AGENTS,
   OFFICE_LOCATION,
 } from '@/data/fixtures';
+import {
+  FIXTURE_AUDIT,
+  FIXTURE_EMPLOYERS,
+  FIXTURE_FILE_CASES,
+  FIXTURE_INBOX,
+  FIXTURE_INSTALLMENTS,
+  FIXTURE_RENEWALS,
+} from '@/data/agencyFixtures';
+import { analyzeRefusal, computeApprovalScore, maskPhone, screenDocument } from '@/services/engines';
+import type { ApprovalInputs } from '@/services/engines';
 import { computeComboQuote, computeRevenueSnapshot, computeVisaQuote } from '@/services/feeMath';
 import type {
   AiVoiceAgent,
-  AppUser,
-  Application,
   ApplicantProfile,
+  Application,
+  AppUser,
+  ApprovalScore,
+  AuditLogEntry,
+  B2BEmployer,
   Country,
   Department,
+  EVisaBotSession,
+  EVisaBotStatus,
+  FileStage,
   FulfillmentAsset,
   FulfillmentAssetKind,
   HandoffTicket,
+  InboxThread,
+  InstallmentPlan,
   Milestone,
   OfficeConsultation,
+  OfficeFileCase,
   Permission,
   PortalId,
   PreMeetingBrief,
   PriceBreakdown,
   QrEntryPass,
+  RefusalAnalysis,
+  RenewalRadarItem,
   RevenuePeriod,
   RevenueSnapshot,
   StaffAttendanceRecord,
   StaffRole,
   Theme,
+  VaultDocKind,
+  VaultDocument,
   VisaCategory,
   VoiceCallLog,
 } from '@/types/ecosystem';
@@ -200,6 +223,20 @@ export interface EcosystemState {
   permissionOverrides: Record<string, Partial<Record<Permission, boolean>>>;
   /** Last "Sync Country Visa Laws & Fees" run from the Skill Studio. */
   visaLawsSyncedAt: string | null;
+  // ── Agency operational engines (Modules A–C) ──
+  /** Module A — document vault with AI fraud screening flags. */
+  vaultDocuments: readonly VaultDocument[];
+  refusalAnalyses: readonly RefusalAnalysis[];
+  /** Module B — autonomous e-Visa browser agent sessions. */
+  evisaSessions: readonly EVisaBotSession[];
+  /** Module C — B2B ledger, office file lifecycle, accounting, radar, inbox. */
+  employers: readonly B2BEmployer[];
+  fileCases: readonly OfficeFileCase[];
+  installments: readonly InstallmentPlan[];
+  renewals: readonly RenewalRadarItem[];
+  inboxThreads: readonly InboxThread[];
+  /** Immutable Super Admin security audit log (append-only). */
+  auditLog: readonly AuditLogEntry[];
 }
 
 // ────────────────────────────────────────────────────────────
@@ -266,6 +303,7 @@ const ASSET_TITLES: Record<FulfillmentAssetKind, string> = {
   cover_letter: 'Embassy Cover Letter',
   certified_translation: 'Certified Translation',
   legalization: 'Legalization & Attestation',
+  evisa_pdf: 'Approved e-Visa (PDF)',
 };
 
 export class ApiGateway {
@@ -301,6 +339,15 @@ export class ApiGateway {
       orderSequence: FIXTURE_APPLICATIONS.length,
       permissionOverrides: {},
       visaLawsSyncedAt: null,
+      vaultDocuments: [],
+      refusalAnalyses: [],
+      evisaSessions: [],
+      employers: [...FIXTURE_EMPLOYERS],
+      fileCases: [...FIXTURE_FILE_CASES],
+      installments: [...FIXTURE_INSTALLMENTS],
+      renewals: [...FIXTURE_RENEWALS],
+      inboxThreads: [...FIXTURE_INBOX],
+      auditLog: [...FIXTURE_AUDIT],
       ...initial,
     };
   }
@@ -849,6 +896,263 @@ export class ApiGateway {
       }
     };
     return () => ws.close();
+  }
+
+  // ──────────────────────────────────────────────────────────
+  // Agency operational engines (Modules A–C)
+  // ──────────────────────────────────────────────────────────
+
+  /** Append-only security audit trail (Super Admin visible). */
+  private appendAudit(action: string, detail: string, actorLabel = 'System'): void {
+    const entry: AuditLogEntry = {
+      id: `aud-${Date.now().toString(36)}`,
+      at: new Date().toISOString(),
+      actorLabel,
+      action,
+      detail,
+    };
+    this.update({ auditLog: [...this.state.auditLog, entry] });
+  }
+
+  /** Module A — real upload → AI fraud/error screening → flagged vault record. */
+  uploadVaultDocument(
+    kind: VaultDocKind,
+    meta: { fileName: string; fileSize: number; fileType: string },
+    ctx: { applicantName: string; passportExpiry: string; dateOfBirth: string },
+    previewDataUrl: string | null = null,
+  ): VaultDocument {
+    const screening = screenDocument(kind, meta, ctx);
+    const doc: VaultDocument = {
+      id: `doc-${Date.now().toString(36)}-${kind}`,
+      kind,
+      fileName: meta.fileName,
+      fileSize: meta.fileSize,
+      fileType: meta.fileType,
+      uploadedAt: new Date().toISOString(),
+      previewDataUrl,
+      screening,
+    };
+    this.update({ vaultDocuments: [...this.state.vaultDocuments, doc] });
+    this.appendAudit(
+      'vault.screen',
+      `AI fraud screening: ${kind} "${meta.fileName}" → ${screening.flags.length} flag(s), ${screening.passed ? 'passed' : 'blocked'}`,
+    );
+    return doc;
+  }
+
+  /** Module A — Visa Refusal Rescue Analyzer. */
+  runRefusalAnalysis(iso2: string, applicantName: string): RefusalAnalysis {
+    const country = this.state.countries.find((c) => c.iso2 === iso2);
+    const analysis = analyzeRefusal(iso2, country?.name ?? iso2, applicantName);
+    this.update({ refusalAnalyses: [...this.state.refusalAnalyses, analysis] });
+    this.appendAudit('refusal.analyze', `Refusal Rescue: ${iso2} → ${analysis.clause}`);
+    return analysis;
+  }
+
+  /** Module B — pre-submission approval probability (0–99%). */
+  approvalScoreFor(input: ApprovalInputs): ApprovalScore {
+    return computeApprovalScore(input);
+  }
+
+  /** Module B — launch the autonomous e-Visa browser agent (worker: FastAPI /evisa-bot). */
+  launchEVisaSession(iso2: string, applicantName: string, applicationId: string | null = null): EVisaBotSession {
+    const country = this.state.countries.find((c) => c.iso2 === iso2);
+    const session: EVisaBotSession = {
+      id: `bot-${Date.now().toString(36)}`,
+      iso2,
+      countryName: country?.name ?? iso2,
+      applicantName,
+      applicationId,
+      status: 'running',
+      steps: [
+        { at: new Date().toISOString(), label: 'Session launched', detail: 'Headless browser worker started (secure sandbox).' },
+      ],
+      createdAt: new Date().toISOString(),
+      viewportCaption: 'Secure browser session starting…',
+    };
+    this.update({ evisaSessions: [...this.state.evisaSessions, session] });
+    this.appendAudit('evisa.launch', `e-Visa Bot launched for ${applicantName} → ${iso2}`);
+    return session;
+  }
+
+  /** Module B — advance the scripted browser execution one step. */
+  advanceEVisaSession(id: string): void {
+    const script: { label: string; detail: string; caption: string }[] = [
+      { label: 'Opening government portal', detail: 'Navigating to the official e-Visa/ETA application portal.', caption: 'Government portal — application form' },
+      { label: 'Auto-filling form', detail: 'Mapping verified applicant data into every mandatory field.', caption: 'Application form — fields auto-filled' },
+      { label: 'Uploading passport', detail: 'Auto-cropped passport bio page uploaded and OCR-verified.', caption: 'Upload section — passport accepted ✓' },
+      { label: 'Uploading photo', detail: 'Biometric photo background-normalized and uploaded.', caption: 'Upload section — photo accepted ✓' },
+      { label: 'Declaration review', detail: 'Eligibility answers and declarations checked for consistency.', caption: 'Review page — declarations verified' },
+      { label: 'Awaiting officer approval', detail: 'Payment/submission gate reached — pausing for 1-click officer approval.', caption: 'Payment page — PAUSED for approval' },
+    ];
+    this.state = {
+      ...this.state,
+      evisaSessions: this.state.evisaSessions.map((s) => {
+        if (s.id !== id || s.status !== 'running') return s;
+        const nextIndex = s.steps.length - 1;
+        const step = script[Math.min(nextIndex, script.length - 1)];
+        if (!step || nextIndex >= script.length) return s;
+        const steps = [...s.steps, { at: new Date().toISOString(), label: step.label, detail: step.detail }];
+        const done = steps.length - 1 >= script.length;
+        return {
+          ...s,
+          steps,
+          status: done ? ('awaiting_approval' as EVisaBotStatus) : s.status,
+          viewportCaption: step.caption,
+        };
+      }),
+    };
+    const session = this.state.evisaSessions.find((s) => s.id === id);
+    if (session && session.steps.length - 1 >= script.length && session.status === 'running') {
+      this.update({
+        evisaSessions: this.state.evisaSessions.map((s) => (s.id === id ? { ...s, status: 'awaiting_approval' } : s)),
+      });
+    } else {
+      for (const l of this.listeners) l();
+    }
+  }
+
+  /** Module B — officer 1-click approval → payment submitted. */
+  approveEVisaSession(id: string): void {
+    const now = new Date().toISOString();
+    this.update({
+      evisaSessions: this.state.evisaSessions.map((s) =>
+        s.id === id && s.status === 'awaiting_approval'
+          ? {
+              ...s,
+              status: 'polling',
+              viewportCaption: 'Confirmation page — application submitted',
+              steps: [
+                ...s.steps,
+                { at: now, label: 'Officer approved & submitted', detail: 'Payment completed and application submitted to the government portal.' },
+              ],
+            }
+          : s,
+      ),
+    });
+    this.appendAudit('evisa.approve', `Officer approved e-Visa session ${id}`);
+  }
+
+  /** Module B — auto-status polling → approved PDF delivered to client + WhatsApp. */
+  pollEVisaStatus(id: string): void {
+    const now = new Date().toISOString();
+    const session = this.state.evisaSessions.find((s) => s.id === id);
+    if (!session || session.status !== 'polling') return;
+    const assets = [...this.state.fulfillmentAssets];
+    if (session.applicationId) {
+      assets.push({
+        id: `ast-${Date.now().toString(36)}`,
+        applicationId: session.applicationId,
+        kind: 'evisa_pdf',
+        title: ASSET_TITLES.evisa_pdf,
+        voucherRef: `evisa-${id}`,
+        previewUrl: '',
+        issuedAt: now,
+      });
+    }
+    this.update({
+      fulfillmentAssets: assets,
+      evisaSessions: this.state.evisaSessions.map((s) =>
+        s.id === id
+          ? {
+              ...s,
+              status: 'delivered',
+              viewportCaption: 'Status: APPROVED — PDF delivered',
+              steps: [
+                ...s.steps,
+                { at: now, label: 'Status polled: APPROVED', detail: 'Government portal confirms approval.' },
+                { at: now, label: 'e-Visa PDF delivered', detail: 'Approved e-Visa PDF delivered to the client account and WhatsApp.' },
+              ],
+            }
+          : s,
+      ),
+    });
+    this.appendAudit('evisa.delivered', `e-Visa PDF delivered for ${session.applicantName} (${session.iso2})`);
+  }
+
+  /** Module C — B2B employer ledger actions. */
+  assignEmployerBatch(id: string, candidates: number): void {
+    this.update({
+      employers: this.state.employers.map((e) =>
+        e.id === id ? { ...e, batches: e.batches + 1, quotaUsed: Math.min(e.quotaTotal, e.quotaUsed + candidates) } : e,
+      ),
+    });
+    this.appendAudit('b2b.batch', `Candidate batch (+${candidates}) assigned to employer ${id}`);
+  }
+
+  setEmployerDemandLetter(id: string, status: B2BEmployer['demandLetter']): void {
+    this.update({ employers: this.state.employers.map((e) => (e.id === id ? { ...e, demandLetter: status } : e)) });
+    this.appendAudit('b2b.demand_letter', `Employer ${id} demand letter → ${status}`);
+  }
+
+  settleEmployerPayment(id: string, usd: number): void {
+    this.update({
+      employers: this.state.employers.map((e) =>
+        e.id === id ? { ...e, commissionBalanceUsd: e.commissionBalanceUsd - usd } : e,
+      ),
+    });
+    this.appendAudit('b2b.payment', `Commission settlement $${usd} for employer ${id}`);
+  }
+
+  /** Module C — office file lifecycle stage transitions. */
+  advanceFileStage(caseId: string, stage: FileStage): void {
+    const now = new Date().toISOString();
+    this.update({
+      fileCases: this.state.fileCases.map((c) => (c.id === caseId ? { ...c, stage, updatedAt: now } : c)),
+    });
+    this.appendAudit('file.stage', `File case ${caseId} → ${stage}`);
+  }
+
+  /** Module C — automated due-payment reminder via AI Voice Agent TANIA. */
+  sendTaniaReminder(planId: string): void {
+    const plan = this.state.installments.find((p) => p.id === planId);
+    this.update({
+      installments: this.state.installments.map((p) =>
+        p.id === planId ? { ...p, remindersSent: p.remindersSent + 1 } : p,
+      ),
+    });
+    this.appendAudit('installment.reminder', `TANIA voice reminder queued for ${plan?.clientName ?? planId}`);
+  }
+
+  payInstallment(planId: string, index: number): void {
+    const now = new Date().toISOString();
+    this.update({
+      installments: this.state.installments.map((p) =>
+        p.id === planId
+          ? { ...p, schedule: p.schedule.map((s, i) => (i === index ? { ...s, paidAt: now } : s)) }
+          : p,
+      ),
+    });
+    this.appendAudit('installment.paid', `Installment ${index + 1} marked paid for ${planId}`);
+  }
+
+  /** Module C — WhatsApp inbox → sync uploaded docs into the vault & screening. */
+  syncInboxMessageToVault(threadId: string, messageId: string): VaultDocument | null {
+    const thread = this.state.inboxThreads.find((t) => t.id === threadId);
+    const msg = thread?.messages.find((m) => m.id === messageId);
+    if (!thread || !msg || !msg.attachmentKind || msg.syncedToVault) return null;
+    const doc = this.uploadVaultDocument(
+      msg.attachmentKind,
+      { fileName: `${msg.attachmentKind}-whatsapp.jpg`, fileSize: 480_000, fileType: 'image/jpeg' },
+      { applicantName: thread.clientName, passportExpiry: '', dateOfBirth: '' },
+    );
+    this.update({
+      inboxThreads: this.state.inboxThreads.map((t) =>
+        t.id === threadId
+          ? {
+              ...t,
+              unread: 0,
+              messages: t.messages.map((m) => (m.id === messageId ? { ...m, syncedToVault: true } : m)),
+            }
+          : t,
+      ),
+    });
+    return doc;
+  }
+
+  /** Module C — staff anti-fraud privacy: phones masked for non-super-admin roles. */
+  phoneForActiveRole(phone: string): string {
+    return maskPhone(phone, this.state.session.activeRole === 'super_admin');
   }
 }
 
