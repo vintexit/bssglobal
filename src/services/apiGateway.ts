@@ -5,12 +5,13 @@
  * subscribe to this store; every cross-portal side effect (order →
  * revenue → handoff ticket) is orchestrated here, never in UI code.
  *
- * TODAY: backed by reactive in-memory state seeded from `fixtures.ts`.
- * TO WIRE (search for `TODO(live-wiring)`):
- *   - Replace command bodies with `fetch(`${VITE_API_BASE_URL}/...`)`
- *     calls to FastAPI + Supabase realtime subscriptions.
- *   - Keep every public method signature unchanged — portals must
- *     not know whether they are talking to fixtures or live APIs.
+ * DEMO (default): reactive in-memory state seeded from `fixtures.ts` —
+ * works fully offline with zero configuration.
+ * LIVE (opt-in): set `VITE_API_BASE_URL` and every command ALSO pushes to
+ * the FastAPI orchestrator; `refreshFromServer()` + `connectRealtime()`
+ * (Supabase Realtime) then keep this store reconciled across browsers.
+ * Public method signatures never change — portals must not know whether
+ * they are talking to fixtures or live APIs. See "Live API mode" below.
  */
 
 import {
@@ -53,6 +54,63 @@ import type {
   VisaCategory,
   VoiceCallLog,
 } from '@/types/ecosystem';
+
+// ────────────────────────────────────────────────────────────
+// Live API mode (FastAPI orchestrator + Supabase Realtime)
+// ────────────────────────────────────────────────────────────
+// VITE_API_BASE_URL unset (default) → pure demo/offline store below.
+// VITE_API_BASE_URL set → every command also writes to the FastAPI
+// backend, and startup hydration + Supabase Realtime keep all browsers
+// in sync. Server-only secrets never appear here — see .env.example.
+
+const ENV = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
+const API_BASE_URL = (ENV.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+const SUPABASE_URL = (ENV.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '');
+const SUPABASE_ANON_KEY = ENV.VITE_SUPABASE_ANON_KEY ?? '';
+const LIVE_API_TOKEN = ENV.VITE_API_TOKEN ?? '';
+
+/** True when the frontend is wired to the live FastAPI backend. */
+export const isLiveApiMode = API_BASE_URL.length > 0;
+
+async function liveFetchJson<T>(path: string, init?: RequestInit): Promise<T | null> {
+  if (!isLiveApiMode) return null;
+  try {
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...(init?.headers as Record<string, string> | undefined),
+    };
+    if (LIVE_API_TOKEN) headers.Authorization = `Bearer ${LIVE_API_TOKEN}`;
+    const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null; // backend unreachable — the local store keeps serving the UI
+  }
+}
+
+/** Fire-and-forget write to the orchestrator (local update already applied). */
+function livePush(path: string, init?: RequestInit): void {
+  if (!isLiveApiMode) return;
+  void liveFetchJson(path, init);
+}
+
+function toOrderPayload(input: VisaOrderInput): Record<string, unknown> {
+  const combo = input as VisaOrderInput & Partial<ComboOrderInput>;
+  return {
+    clientUserId: input.clientUserId ?? 'cli-demo',
+    clientName: input.clientName,
+    applicant: input.applicant,
+    targetIso2: input.targetIso2,
+    category: input.category,
+    zeroHassle: input.zeroHassle,
+    travelers: input.travelers,
+    itineraryDays: input.itineraryDays,
+    translatedDocCount: input.translatedDocCount ?? 0,
+    includeLegalization: input.includeLegalization ?? false,
+    flightUsd: combo.flightUsd ?? 0,
+    hotelNights: combo.hotelNights ?? 0,
+  };
+}
 
 // ────────────────────────────────────────────────────────────
 // RBAC policy
@@ -213,6 +271,8 @@ const ASSET_TITLES: Record<FulfillmentAssetKind, string> = {
 export class ApiGateway {
   private state: EcosystemState;
   private listeners = new Set<() => void>();
+  /** Server-authoritative revenue snapshots (live mode only). */
+  private liveRevenue: Partial<Record<RevenuePeriod, RevenueSnapshot>> = {};
 
   constructor(initial?: Partial<EcosystemState>) {
     this.state = {
@@ -312,6 +372,8 @@ export class ApiGateway {
 
   getRevenueSnapshot(period: RevenuePeriod = 'today'): RevenueSnapshot {
     this.assertCan('view_financials');
+    const live = this.liveRevenue[period];
+    if (live) return live;
     const base = FIXTURE_REVENUE_BASE[period];
     // New orders count toward today AND the enclosing week/month windows.
     return computeRevenueSnapshot({ period, ...base, newOrderRevenueUsd: this.state.newOrderRevenueUsd });
@@ -372,6 +434,10 @@ export class ApiGateway {
         [userId]: { ...existing, [action]: granted },
       },
     });
+    livePush(`/admin/users/${userId}/permissions`, {
+      method: 'POST',
+      body: JSON.stringify({ permission: action, granted }),
+    });
   }
 
   // ── Skill Studio (role-gated AI training) ─────────────────
@@ -387,6 +453,7 @@ export class ApiGateway {
     this.update({
       voiceAgents: this.state.voiceAgents.map((a) => (a.id === agentId ? updated : a)),
     });
+    livePush(`/voice-swarm/agents/${agentId}`, { method: 'PATCH', body: JSON.stringify(patch) });
     return updated;
   }
 
@@ -395,6 +462,9 @@ export class ApiGateway {
     this.assertCan('sync_visa_laws');
     const syncedAt = new Date().toISOString();
     this.update({ visaLawsSyncedAt: syncedAt });
+    for (const agent of this.state.voiceAgents) {
+      livePush(`/voice-swarm/agents/${agent.id}/sync-visa-laws`, { method: 'POST' });
+    }
     return syncedAt;
   }
 
@@ -410,6 +480,7 @@ export class ApiGateway {
       transcript: [...call.transcript, { speaker: 'staff', text, atMs: call.durationSeconds * 1000 }],
     };
     this.update({ callLogs: this.state.callLogs.map((c) => (c.id === callId ? updated : c)) });
+    livePush(`/voice-swarm/calls/${callId}/whisper`, { method: 'POST', body: JSON.stringify({ text }) });
     return updated;
   }
 
@@ -420,6 +491,7 @@ export class ApiGateway {
     if (!call) throw new Error(`Unknown call: ${callId}`);
     const updated: VoiceCallLog = { ...call, status: 'transferring' };
     this.update({ callLogs: this.state.callLogs.map((c) => (c.id === callId ? updated : c)) });
+    livePush(`/voice-swarm/calls/${callId}/warm-transfer`, { method: 'POST' });
     return updated;
   }
 
@@ -438,6 +510,10 @@ export class ApiGateway {
       officeConsultations: this.state.officeConsultations.map((c) =>
         c.id === consultationId ? updated : c,
       ),
+    });
+    livePush('/applications/consultations/check-in', {
+      method: 'POST',
+      body: JSON.stringify({ passCode: provided }),
     });
     return updated;
   }
@@ -527,6 +603,12 @@ export class ApiGateway {
       newOrderRevenueUsd: this.state.newOrderRevenueUsd + breakdown.totalUsd,
       orderSequence,
     });
+    // Live mode: the orchestrator persists the order, runs Zero-Hassle
+    // Auto-Fulfillment in the background and owns profit accounting.
+    livePush('/applications/orders', {
+      method: 'POST',
+      body: JSON.stringify({ kind, ...toOrderPayload(input) }),
+    });
     return application;
   }
 
@@ -603,6 +685,18 @@ export class ApiGateway {
       handoffTickets: [...this.state.handoffTickets, followUp],
       orderSequence,
     });
+    livePush('/applications/consultations', {
+      method: 'POST',
+      body: JSON.stringify({
+        clientUserId: consultation.clientUserId,
+        clientName: consultation.clientName,
+        consultantUserId: consultation.consultantUserId,
+        slotStart: consultation.slotStart,
+        slotEnd: consultation.slotEnd,
+        purpose: consultation.purpose,
+        brief: consultation.preMeetingBrief,
+      }),
+    });
     return consultation;
   }
 
@@ -627,8 +721,143 @@ export class ApiGateway {
     this.update({
       handoffTickets: this.state.handoffTickets.map((t) => (t.id === ticketId ? resolved : t)),
     });
+    livePush(`/handoffs/${ticketId}/resolve`, { method: 'POST', body: JSON.stringify({ note }) });
     return resolved;
   }
+
+  // ── Live API mode: server reconciliation ─────────────────
+
+  /**
+   * Pull server-authoritative collections into the local projection.
+   * No-op in demo mode. Runs automatically at startup when live.
+   */
+  async refreshFromServer(): Promise<void> {
+    if (!isLiveApiMode) return;
+    const [applications, tickets, agents, calls, consultations, revToday, revWeek, revMonth] =
+      await Promise.all([
+        liveFetchJson<Application[]>('/applications/orders'),
+        liveFetchJson<HandoffTicket[]>('/handoffs'),
+        liveFetchJson<AiVoiceAgent[]>('/voice-swarm/agents'),
+        liveFetchJson<VoiceCallLog[]>('/voice-swarm/calls'),
+        liveFetchJson<OfficeConsultation[]>('/applications/consultations'),
+        liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=today'),
+        liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=week'),
+        liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=month'),
+      ]);
+    const patch: Partial<EcosystemState> = {};
+    if (applications) patch.applications = applications;
+    if (tickets) patch.handoffTickets = tickets.map((t) => normalizeTicketStatus(t));
+    if (agents) patch.voiceAgents = agents;
+    if (calls) patch.callLogs = calls;
+    if (consultations) patch.officeConsultations = consultations;
+    if (Object.keys(patch).length > 0) this.update(patch);
+    const liveRevenue: Partial<Record<RevenuePeriod, RevenueSnapshot>> = {};
+    if (revToday) liveRevenue.today = revToday;
+    if (revWeek) liveRevenue.week = revWeek;
+    if (revMonth) liveRevenue.month = revMonth;
+    this.liveRevenue = liveRevenue;
+  }
+
+  /** Merge a Supabase Realtime event (another browser's write) into local state. */
+  applyRealtimeEvent(eventType: string, payload: Record<string, unknown>): void {
+    const upsert = <T extends { id: string }>(list: readonly T[], item: T): T[] =>
+      list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item];
+    switch (eventType) {
+      case 'application_created':
+      case 'application_updated':
+      case 'payment_confirmed': {
+        const app = payload.application as Application | undefined;
+        if (app) this.update({ applications: upsert(this.state.applications, app) });
+        break;
+      }
+      case 'fulfillment_completed': {
+        const assets = (payload.assets as FulfillmentAsset[] | undefined) ?? [];
+        const known = new Set(this.state.fulfillmentAssets.map((a) => a.id));
+        const fresh = assets.filter((a) => !known.has(a.id));
+        if (fresh.length > 0) {
+          this.update({ fulfillmentAssets: [...this.state.fulfillmentAssets, ...fresh] });
+        }
+        break;
+      }
+      case 'handoff_created': {
+        const ticket = payload.ticket as HandoffTicket | undefined;
+        if (ticket) this.update({ handoffTickets: upsert(this.state.handoffTickets, ticket) });
+        break;
+      }
+      case 'handoff_resolved': {
+        const ticket = payload.ticket as HandoffTicket | undefined;
+        if (ticket) {
+          this.update({ handoffTickets: upsert(this.state.handoffTickets, normalizeTicketStatus(ticket)) });
+        }
+        break;
+      }
+      case 'call_updated': {
+        const call = payload.call as VoiceCallLog | undefined;
+        if (call) this.update({ callLogs: upsert(this.state.callLogs, call) });
+        break;
+      }
+      case 'voice_agent_updated': {
+        const agent = payload.agent as AiVoiceAgent | undefined;
+        if (agent) this.update({ voiceAgents: upsert(this.state.voiceAgents, agent) });
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  /**
+   * Subscribe this store to Supabase Realtime (`realtime_events` inserts)
+   * so every browser shares one live ecosystem. Returns an unsubscribe
+   * function. No-op unless live mode + Supabase are configured.
+   */
+  connectRealtime(): () => void {
+    if (!isLiveApiMode || !SUPABASE_URL || !SUPABASE_ANON_KEY || typeof WebSocket === 'undefined') {
+      return () => undefined;
+    }
+    const ws = new WebSocket(
+      `${SUPABASE_URL.replace(/^http/, 'ws')}/realtime/v1/websocket?apikey=${encodeURIComponent(SUPABASE_ANON_KEY)}&vsn=1.0.0`,
+    );
+    ws.onopen = () => {
+      ws.send(
+        JSON.stringify({
+          topic: 'realtime:realtime_events',
+          event: 'phx_join',
+          ref: '1',
+          payload: {
+            config: {
+              postgres_changes: [{ event: 'INSERT', schema: 'public', table: 'realtime_events' }],
+            },
+          },
+        }),
+      );
+    };
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(String(event.data)) as {
+          event?: string;
+          payload?: {
+            record?: { event_type?: string; eventType?: string; payload?: Record<string, unknown> };
+          };
+        };
+        const record = msg.payload?.record;
+        if (msg.event === 'postgres_changes' && record) {
+          this.applyRealtimeEvent(record.event_type ?? record.eventType ?? '', record.payload ?? {});
+        }
+      } catch {
+        /* malformed frame — ignore */
+      }
+    };
+    return () => ws.close();
+  }
+}
+
+/** Server status 'resolved' maps onto the frontend 'handed_back' vocabulary. */
+function normalizeTicketStatus(ticket: HandoffTicket): HandoffTicket {
+  const raw = (ticket as unknown as { status: string }).status;
+  return raw === 'resolved'
+    ? { ...ticket, status: 'handed_back' as HandoffTicket['status'] }
+    : ticket;
 }
 
 // ────────────────────────────────────────────────────────────
@@ -642,3 +871,10 @@ export function createEcosystem(initial?: Partial<EcosystemState>): ApiGateway {
 
 /** App-wide singleton backing all three portals. */
 export const apiGateway = createEcosystem();
+
+// Live mode: hydrate from the orchestrator and keep every browser in sync.
+// Demo/offline mode (no VITE_API_BASE_URL) never touches the network.
+if (isLiveApiMode) {
+  void apiGateway.refreshFromServer();
+  apiGateway.connectRealtime();
+}
