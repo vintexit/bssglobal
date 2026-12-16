@@ -113,10 +113,12 @@ export const FALLBACK_IMAGES = [
 ];
 
 export function destinationImage(iso2: string): string {
-  return (
+  const rel =
     REGION_IMAGES[iso2] ??
-    FALLBACK_IMAGES[(iso2.charCodeAt(0) + iso2.charCodeAt(1)) % FALLBACK_IMAGES.length]
-  );
+    FALLBACK_IMAGES[(iso2.charCodeAt(0) + iso2.charCodeAt(1)) % FALLBACK_IMAGES.length];
+  // Absolute path — relative would resolve to /visa/destinations/… on
+  // country pages and fall into the SPA rewrite (broken image).
+  return rel.startsWith('/') ? rel : `/${rel}`;
 }
 
 /** Deterministic per-country tint so the grid never looks copy-pasted. */
