@@ -1,0 +1,35 @@
+# ── Dependencies & build output ─────────────────────────────
+node_modules/
+dist/
+dist-ssr/
+build/
+coverage/
+*.tsbuildinfo
+
+# ── Environment & secrets (never commit real keys) ──────────
+.env
+.env.*
+!.env.example
+
+# ── Test artifacts ──────────────────────────────────────────
+playwright-report/
+test-results/
+blob-report/
+.vitest-reports/
+
+# ── Logs ────────────────────────────────────────────────────
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ── OS / editor noise ───────────────────────────────────────
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# playwright per-run state
+.last-run.json
