@@ -1,1 +1,156 @@
-# bssglobal
+# BSS Global — Autonomous AI Visa, Travel & B2B Recruitment OS
+
+Production-grade **foundation** for a 100% mobile-first, desktop-responsive, full-stack-ready
+enterprise application: three connected portals sharing one live state store, strict TypeScript,
+department-scoped RBAC (UI + SQL), and a CI-gated test harness.
+
+> ⚠️ **Demo data notice** — all revenue figures, attendance, call telemetry and visa records are
+> simulated fixtures (`src/data/fixtures.ts`). Nothing is fetched from a live API yet. UI labels
+> mark stubbed surfaces accordingly.
+
+---
+
+## The 3-portal architecture
+
+```
+┌────────────────────────────────────────────────────────────────────────┐
+│  Zone 1 · 56px header — portal switcher (Client · Admin · Cockpit)     │
+│          + role switcher (Super Admin · Sr. Manager · B2B · Visa)      │
+├────────────────────────────────────────────────────────────────────────┤
+│  Zone 2 · scrollable viewport (pb-[96px] bottom clearance)             │
+│   ┌──────────────┐   ┌──────────────┐   ┌───────────────────────────┐  │
+│   │ 1. BSS Global│   │ 2. Super     │   │ 3. AI Call & Staff RBAC   │  │
+│   │    Client    │   │    Admin     │   │       Cockpit             │  │
+│   │ visas/flights│   │  revenue ·   │   │ calls · skill studio ·    │  │
+│   │ hotels ·     │   │  attendance ·│   │ handoffs · QR desk ·      │  │
+│   │ zero-hassle  │   │  AI brain    │   │ API gateway (admin only)  │  │
+│   └──────┬───────┘   └──────┬───────┘   └─────────────┬─────────────┘  │
+│          └────────────┬─────┴─────────────────────────┘                │
+│                       ▼                                                │
+│        src/services/apiGateway.ts  ← single source of truth            │
+│        (reactive store · RBAC policy · fee math · cross-portal sync)   │
+├────────────────────────────────────────────────────────────────────────┤
+│  Zone 3 · floating 64px bottom capsule + draggable water-drop lens     │
+└────────────────────────────────────────────────────────────────────────┘
+```
+
+| Portal | Screens today | Ships next |
+| --- | --- | --- |
+| **BSS Global Client** | search hero, destination grid, Zero-Hassle apply, office QR booking, trips tracker | OCR wizard, PDF voucher previews, concierge drawer |
+| **Super Admin Glass** | live revenue (Today/Week/Month), attendance radar, AI brain stub | liquid-glass system, voice-call sheet, founder autopilot |
+| **AI Call & RBAC Cockpit** | telemetry, call cards, skill studio (role-gated), handoffs, desk, gateway | live transcripts, whisper/warm-transfer, config modals |
+
+## Shared state model (cross-portal live sync)
+
+All portals read/write through **`src/services/apiGateway.ts`** — a `useSyncExternalStore`-backed
+store. Cross-portal side effects are orchestrated in the gateway, never in UI code:
+
+- `submitVisaOrder()` / `submitComboOrder()` → **Portal 2** revenue snapshot updates instantly,
+  and a department-routed **Portal 3** follow-up ticket opens (`work_employment` → B2B dept, else visa ops).
+- `bookOfficeConsultation()` → VIP QR entry pass + **Portal 3** appointment + pre-meeting brief ticket.
+- `resolveHandoffTicket()` → scoped to the caller's department (mirrors SQL RLS).
+
+Swapping fixtures for live FastAPI/Supabase calls is a `apiGateway.ts`-internal change —
+search for `TODO(live-wiring)`. Public method signatures are the contract.
+
+## RBAC model
+
+| Permission | Super Admin | Sr. Manager | Work Permit B2B | Visa Consultant |
+| --- | :-: | :-: | :-: | :-: |
+| `view_financials` | ✅ | ✅ | — | — |
+| `manage_staff_access` | ✅ | — | — | — |
+| `view_api_gateway` | ✅ | — | — | — |
+| `edit_ai_skills` / `sync_visa_laws` | ✅ | ✅ | — | — |
+| `whisper_to_ai` / `warm_transfer` | ✅ | ✅ | — | — |
+| `resolve_handoff` (own dept scope) | ✅ | ✅ | ✅ | ✅ |
+| `view_all_handoffs` | ✅ | ✅ | dept-scoped | dept-scoped |
+| `listen_live` / `book_office_slot` | ✅ | ✅ | ✅ | ✅ |
+
+Enforced twice: in `apiGateway` (UI gating + command guards) and in Postgres RLS
+(`supabase/migrations/001_initial_schema_and_rls.sql`) for direct API access.
+
+---
+
+## Quick start
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+| Script | What it does |
+| --- | --- |
+| `npm run dev` | Vite dev server (host 0.0.0.0) |
+| `npm run build` | typecheck + production build to `dist/` |
+| `npm run preview` | serve the production build (port 4173) |
+| `npm run typecheck` | `tsc --noEmit` (strict mode) |
+| `npm test` | Vitest unit/integration suite |
+| `npm run test:e2e` | build + Playwright viewport suite (360px / 430px) |
+
+## Environment variables
+
+Copy `.env.example` → `.env`. **Rule: server-only secrets never get a `VITE_` prefix** —
+Vite inlines every `VITE_*` variable into the public browser bundle.
+
+| Client-safe (bundled) | Server-only (FastAPI / workers) |
+| --- | --- |
+| `VITE_API_BASE_URL` | `SUPABASE_SERVICE_ROLE_KEY`, `TWILIO_*`, `LIVEKIT_*` |
+| `VITE_SUPABASE_URL` | `ELEVENLABS_*`, `DEEPGRAM_*`, `OPENAI_*`, `ANTHROPIC_*` |
+| `VITE_SUPABASE_ANON_KEY` | `AMADEUS_*`, `ALLIANZ_API_KEY`, `SSLCOMMERZ_*`, `STRIPE_*`, `WHATSAPP_*` |
+
+## Integration matrix — stubbed vs live
+
+| Capability | Vendor / stack | Status | Wire point |
+| --- | --- | --- | --- |
+| Database & realtime | Supabase PostgreSQL + pgvector | 🟡 **Schema + RLS ready** (`supabase/migrations/`), client calls stubbed | `apiGateway.ts` `TODO(live-wiring)` |
+| Backend API | FastAPI | 🔴 Stubbed | `apiGateway.ts` command bodies |
+| SIP telephony (1,000 ch) | Twilio / Telnyx | 🔴 Stubbed (fixture telemetry) | `fixtures.ts` → call-log stream |
+| Voice swarm | LiveKit WebRTC | 🔴 Stubbed | admin voice-call sheet |
+| Voice clone | ElevenLabs | 🔴 Stubbed | founder autopilot (compliance-gated) |
+| Speech-to-text | Deepgram Nova-3 | 🔴 Stubbed | live transcript feed |
+| LLM brains | OpenAI / Anthropic | 🔴 Stubbed | skill studio brain config |
+| Flights & hotels | Amadeus / Duffel | 🔴 Stubbed | combo quoting inputs |
+| Travel insurance | Allianz (€30k cover) | 🔴 Stubbed | `feeMath.ts` insurance line |
+| Payments | SSLCommerz / Stripe | 🔴 Stubbed (**server-side only**) | checkout session endpoint |
+| Messaging | WhatsApp Cloud API | 🔴 Stubbed | payment-link sender skill |
+
+## Testing strategy
+
+- **Vitest** (`tests/unit/`): fee math determinism, the 4-role RBAC matrix,
+  department-scoped handoff visibility, and the headline cross-portal sync rules
+  (order → revenue → follow-up; office booking → QR pass + appointment).
+- **Playwright** (`tests/e2e/`): the exact 3-zone shell at **360px and 430px** —
+  56px header / 64px capsule geometry, zero overlap, ≥96px bottom clearance,
+  zero clipped cards at both scroll extremes.
+- **GitHub Actions** (`.github/workflows/ci.yml`): typecheck, unit tests, build, and
+  the Playwright suite on every push and PR.
+
+## Project structure
+
+```
+├── .github/workflows/ci.yml        # typecheck · tests · build · e2e
+├── .env.example                    # client-safe vs server-only secrets
+├── index.html                      # a11y-safe viewport (zoom enabled, 16px inputs)
+├── supabase/migrations/            # 9 tables + department-scoped RLS
+├── src/
+│   ├── types/ecosystem.ts          # 9 core entities, strict TS interfaces
+│   ├── data/fixtures.ts            # clearly-isolated DEMO data (50+ countries)
+│   ├── services/
+│   │   ├── apiGateway.ts           # single shared-state boundary + RBAC
+│   │   ├── feeMath.ts              # deterministic pricing/revenue math
+│   │   └── useEcosystem.ts         # useSyncExternalStore React binding
+│   ├── shell/                      # 3-zone shell, header, water-drop nav
+│   └── portals/                    # Client · Admin · Cockpit screens
+└── tests/
+    ├── unit/                       # vitest: fee math, RBAC, cross-portal sync
+    └── e2e/                        # playwright: 360px/430px viewport shell
+```
+
+## Engineering rules (Section 1) & accessibility
+
+- Exact 3-zone shell: `h-[56px]` header · `flex-1 min-h-0 overflow-y-auto pb-[96px]` viewport ·
+  `fixed bottom-3 … h-[64px]` capsule — overlap is structurally impossible.
+- `input, select, textarea { font-size: 16px }` prevents mobile tap-zoom **without** disabling
+  user pinch-zoom (WCAG 1.4.4 intact).
+- Client portal never shows internal vocabulary (GDS, B2B API, third-party vendors) —
+  everything is presented as the BSS Global Zero-Hassle Concierge.

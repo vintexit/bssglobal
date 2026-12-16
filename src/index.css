@@ -1,0 +1,53 @@
+@import "tailwindcss";
+
+/* ── BSS Global brand tokens (Tailwind v4 theme) ───────────── */
+@theme {
+  --color-bss-navy: #0b2545;
+  --color-bss-blue: #006ce4;
+  --color-bss-emerald: #059669;
+  --color-bss-coral: #f97316;
+  --color-bss-slate: #f4f7fb;
+}
+
+/* ── Strict app-shell frame (Section 1 engineering rules) ──── */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: #f4f7fb;
+  color: #0b2545;
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#root {
+  width: 100%;
+  height: 100dvh;
+}
+
+/*
+ * Prevents iOS/Android auto-zoom on input focus WITHOUT disabling
+ * user pinch-zoom (accessibility intact — see index.html comment).
+ */
+input,
+select,
+textarea {
+  font-size: 16px !important;
+}
