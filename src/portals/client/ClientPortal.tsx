@@ -5,26 +5,68 @@
  * ("B2B API", "GDS", "Third-Party Vendors") — everything is presented
  * as the BSS Global All-Inclusive Zero-Hassle Concierge.
  *
- * Sub-navigation (bottom capsule): Visas · Travel · Combos ·
- * My Trips · Office. The AI Concierge lives in a floating drawer.
+ * Views: the tabbed directory (Visas · Travel · Combos · My Trips ·
+ * Office), plus the dedicated /visa/:countrySlug country pages. The
+ * AI Concierge lives in a floating drawer; account auth (Sign In /
+ * Sign Up / Demo) gates personal history (My Trips, Office QR).
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { MessageCircle, Sparkles } from 'lucide-react';
+import { LockKeyhole, MessageCircle, Sparkles } from 'lucide-react';
 import type { ApiGateway } from '@/services/apiGateway';
 import { useEcosystem } from '@/services/useEcosystem';
+import { openAuthModal, savedProfile, useClientAuth } from '@/services/clientAuth';
+import { countrySlug } from '@/data/destinationArt';
 import { Toast } from '@/shell/ui';
 import { ApplicationWizard } from '@/portals/client/ApplicationWizard';
 import type { WizardLaunch } from '@/portals/client/ApplicationWizard';
+import { AuthModal } from '@/portals/client/AuthModal';
 import { ComboDeals } from '@/portals/client/ComboDeals';
 import { ConciergeDrawer } from '@/portals/client/ConciergeDrawer';
+import { CountryVisaPage } from '@/portals/client/CountryVisaPage';
 import { MyTrips } from '@/portals/client/MyTrips';
 import { OfficeQRTab } from '@/portals/client/OfficeQRTab';
 import { TravelHub } from '@/portals/client/TravelHub';
 import { VisasDirectory } from '@/portals/client/VisasDirectory';
 
-export function ClientPortal({ gateway, activeTab }: { gateway: ApiGateway; activeTab: string }) {
+function LoginPrompt({ what }: { what: string }) {
+  return (
+    <div
+      data-testid="login-required-prompt"
+      className="rounded-[18px] border border-[#0B2545]/10 bg-white p-6 text-center shadow-[0_8px_24px_rgba(11,37,69,0.08)]"
+    >
+      <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-[#006CE4]/10 text-[#006CE4]">
+        <LockKeyhole size={22} strokeWidth={2.2} />
+      </span>
+      <h2 className="mt-2 text-[15px] font-extrabold text-[#0B2545]">Sign in to view {what}</h2>
+      <p className="mt-1 text-[11px] font-semibold leading-relaxed text-[#0B2545]/60">
+        {what} live in your secure BSS Global account. Browsing visas and travel stays free — no account needed.
+      </p>
+      <button
+        type="button"
+        data-testid="prompt-signin-btn"
+        onClick={openAuthModal}
+        className="mt-3 rounded-full bg-[#006CE4] px-6 py-2.5 text-[12px] font-bold text-white shadow-[0_8px_20px_rgba(0,108,228,0.35)]"
+      >
+        Sign In / Sign Up
+      </button>
+    </div>
+  );
+}
+
+export function ClientPortal({
+  gateway,
+  activeTab,
+  visaSlug,
+  onNavigateVisa,
+}: {
+  gateway: ApiGateway;
+  activeTab: string;
+  visaSlug: string | null;
+  onNavigateVisa: (slug: string | null) => void;
+}) {
   const state = useEcosystem(gateway);
+  const { user } = useClientAuth();
   const [wizard, setWizard] = useState<WizardLaunch | null>(null);
   const [conciergeOpen, setConciergeOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -40,19 +82,50 @@ export function ClientPortal({ gateway, activeTab }: { gateway: ApiGateway; acti
     if (toastTimer.current) clearTimeout(toastTimer.current);
   }, []);
 
+  // Resolve the /visa/:countrySlug route to a country (null → not found).
+  const visaCountry = visaSlug
+    ? state.countries.find((c) => countrySlug(c.name) === visaSlug) ?? null
+    : null;
+
   return (
     <>
-      {activeTab === 'visas' && (
-        <VisasDirectory
-          gateway={gateway}
-          onApply={(iso2, category) => setWizard({ mode: 'visa', iso2, category })}
-        />
-      )}
-      {activeTab === 'travel' && <TravelHub showToast={showToast} />}
-      {activeTab === 'combos' && <ComboDeals gateway={gateway} onBook={(combo) => setWizard({ mode: 'combo', combo })} />}
-      {activeTab === 'trips' && <MyTrips gateway={gateway} />}
-      {activeTab === 'office' && (
-        <OfficeQRTab gateway={gateway} showToast={showToast} />
+      {visaSlug ? (
+        visaCountry ? (
+          <CountryVisaPage
+            gateway={gateway}
+            iso2={visaCountry.iso2}
+            onApply={(iso2, category) => setWizard({ mode: 'visa', iso2, category })}
+            onBack={() => onNavigateVisa(null)}
+          />
+        ) : (
+          <div data-testid="country-visa-page" className="rounded-[18px] border border-[#0B2545]/10 bg-white p-6 text-center">
+            <h2 className="text-[15px] font-extrabold text-[#0B2545]">Destination not found</h2>
+            <p className="mt-1 text-[11px] font-semibold text-[#0B2545]/60">That country page does not exist (yet).</p>
+            <button
+              type="button"
+              data-testid="visa-back"
+              onClick={() => onNavigateVisa(null)}
+              className="mt-3 rounded-full bg-[#006CE4] px-6 py-2.5 text-[12px] font-bold text-white"
+            >
+              Browse all destinations
+            </button>
+          </div>
+        )
+      ) : (
+        <>
+          {activeTab === 'visas' && (
+            <VisasDirectory
+              gateway={gateway}
+              onApply={(iso2, category) => setWizard({ mode: 'visa', iso2, category })}
+              onNavigateVisa={(slug) => onNavigateVisa(slug)}
+            />
+          )}
+          {activeTab === 'travel' && <TravelHub showToast={showToast} />}
+          {activeTab === 'combos' && <ComboDeals gateway={gateway} onBook={(combo) => setWizard({ mode: 'combo', combo })} />}
+          {activeTab === 'trips' && (user ? <MyTrips gateway={gateway} /> : <LoginPrompt what="your trips" />)}
+          {activeTab === 'office' &&
+            (user ? <OfficeQRTab gateway={gateway} showToast={showToast} /> : <LoginPrompt what="your Office QR history" />)}
+        </>
       )}
 
       {/* Floating AI Travel & Visa Concierge entry */}
@@ -73,12 +146,15 @@ export function ClientPortal({ gateway, activeTab }: { gateway: ApiGateway; acti
         <ApplicationWizard
           gateway={gateway}
           launch={wizard}
+          prefill={savedProfile()}
           onClose={() => setWizard(null)}
           onOrderPlaced={(applicationId) => {
             showToast(`Order ${applicationId} confirmed — live across all portals.`);
           }}
         />
       )}
+
+      <AuthModal />
 
       {toast && <Toast message={toast} />}
 

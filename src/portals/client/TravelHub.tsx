@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 import { Building2, Check, Plane, Search, Star, Timer, X } from 'lucide-react';
 import { FIXTURE_FLIGHTS, FIXTURE_HOTELS } from '@/data/fixtures';
 import type { FlightOffer } from '@/types/ecosystem';
+import { openAuthModal, useClientAuth } from '@/services/clientAuth';
 import { Badge, Card, SectionTitle } from '@/shell/ui';
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
@@ -40,6 +41,7 @@ export function TravelHub({ showToast }: { showToast: (message: string) => void 
   const [searched, setSearched] = useState(true);
   const [hotelCity, setHotelCity] = useState('ALL');
   const [selectedFlight, setSelectedFlight] = useState<FlightOffer | null>(null);
+  const { user } = useClientAuth();
 
   const flights = useMemo(
     () =>
@@ -154,7 +156,14 @@ export function TravelHub({ showToast }: { showToast: (message: string) => void 
               <button
                 type="button"
                 data-testid="booking-continue"
-                onClick={() => showToast('Your booking is ready — our concierge will finalize it shortly.')}
+                onClick={() => {
+                  if (!user) {
+                    // Personal bookings require an account — prompt sign-in.
+                    openAuthModal();
+                    return;
+                  }
+                  showToast(`Booking ready for ${user.fullName} — our concierge will finalize it shortly.`);
+                }}
                 className="flex-1 rounded-full bg-[#006CE4] py-2 text-[11px] font-bold text-white shadow-[0_6px_16px_rgba(0,108,228,0.3)]"
               >
                 Continue to Checkout

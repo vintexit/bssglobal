@@ -59,11 +59,14 @@ export function ApplicationWizard({
   launch,
   onClose,
   onOrderPlaced,
+  prefill,
 }: {
   gateway: ApiGateway;
   launch: WizardLaunch;
   onClose: () => void;
   onOrderPlaced: (applicationId: string) => void;
+  /** Saved client profile (authenticated account) — auto-fills the form. */
+  prefill?: Partial<ApplicantProfile> | null;
 }) {
   const iso2 = launch.mode === 'combo' ? launch.combo.iso2 : launch.iso2;
   const category = launch.mode === 'combo' ? launch.combo.category : launch.category;
@@ -71,9 +74,9 @@ export function ApplicationWizard({
   const rule = country.visaRules.find((r) => r.category === category) ?? country.visaRules[0]!;
 
   const [form, setForm] = useState<ApplicantProfile>({
-    fullName: '',
+    fullName: prefill?.fullName ?? '',
     passportNumber: '',
-    nationalityIso2: 'BD',
+    nationalityIso2: prefill?.nationalityIso2 ?? 'BD',
     dateOfBirth: '',
     passportExpiry: '',
   });

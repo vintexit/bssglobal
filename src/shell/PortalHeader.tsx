@@ -16,15 +16,18 @@ import {
   ChevronDown,
   Globe2,
   Headphones,
+  LogOut,
   Moon,
   Plane,
   ShieldCheck,
   Sun,
   UserCog,
+  UserRound,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { PortalId, StaffRole, Theme } from '@/types/ecosystem';
 import { PORTAL_PATHS } from '@/shell/routing';
+import { openAuthModal, signOut, useClientAuth } from '@/services/clientAuth';
 
 const ROLE_LABELS: Record<StaffRole, string> = {
   super_admin: 'Super Admin',
@@ -57,18 +60,24 @@ export function PortalHeader({
   onToggleTheme: () => void;
 }) {
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const menuRootRef = useRef<HTMLDivElement>(null);
+  const accountRootRef = useRef<HTMLDivElement>(null);
+  const { user } = useClientAuth();
 
   useEffect(() => {
-    if (!roleMenuOpen) return;
+    if (!roleMenuOpen && !accountMenuOpen) return;
     const onDown = (e: MouseEvent) => {
       if (menuRootRef.current && !menuRootRef.current.contains(e.target as Node)) {
         setRoleMenuOpen(false);
       }
+      if (accountRootRef.current && !accountRootRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', onDown);
     return () => document.removeEventListener('mousedown', onDown);
-  }, [roleMenuOpen]);
+  }, [roleMenuOpen, accountMenuOpen]);
 
   const glassChrome = activePortal !== 'client';
   const dark = glassChrome && theme === 'dark';
@@ -184,15 +193,68 @@ export function PortalHeader({
           </div>
         </>
       ) : (
-        /* Client site: clean, public-facing header — brand only. */
+        /* Client site: clean, public-facing header — brand + account. */
         <div className="flex shrink-0 items-center gap-2">
-          <span className="hidden text-[11px] font-semibold text-[#0B2545]/55 min-[380px]:block">
-            Visas · Travel · Concierge
-          </span>
-          <span className="flex items-center gap-1 rounded-full border border-[#0B2545]/10 bg-white px-2.5 py-1 text-[10px] font-bold text-[#0B2545]/70">
+          <span className="hidden items-center gap-1 rounded-full border border-[#0B2545]/10 bg-white px-2.5 py-1 text-[10px] font-bold text-[#0B2545]/70 min-[380px]:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
             24/7 Support
           </span>
+          {user ? (
+            <div className="relative" ref={accountRootRef}>
+              <button
+                type="button"
+                data-testid="account-pill"
+                aria-haspopup="menu"
+                aria-expanded={accountMenuOpen}
+                onClick={() => setAccountMenuOpen((open) => !open)}
+                className="flex h-9 items-center gap-1.5 rounded-full border border-[#0B2545]/12 bg-white px-2 text-[11px] font-bold text-[#0B2545] shadow-sm"
+              >
+                <span className="grid h-6 w-6 place-items-center rounded-full bg-[#006CE4] text-[10px] font-extrabold text-white">
+                  {user.fullName
+                    .split(/\s+/)
+                    .map((p) => p[0])
+                    .slice(0, 2)
+                    .join('')
+                    .toUpperCase()}
+                </span>
+                <span className="max-w-[72px] truncate">{user.fullName.split(/\s+/)[0]}</span>
+                <ChevronDown size={12} strokeWidth={2.5} className="text-[#0B2545]/50" />
+              </button>
+              {accountMenuOpen && (
+                <div
+                  role="menu"
+                  className="absolute right-0 top-full z-50 mt-1.5 w-52 overflow-hidden rounded-2xl border border-[#0B2545]/10 bg-white py-1 shadow-[0_16px_40px_rgba(11,37,69,0.22)]"
+                >
+                  <div className="px-3 py-2">
+                    <div className="text-[12px] font-extrabold text-[#0B2545]">{user.fullName}</div>
+                    <div className="truncate text-[10px] font-semibold text-[#0B2545]/55">{user.email || user.phone}</div>
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    data-testid="sign-out-btn"
+                    onClick={() => {
+                      signOut();
+                      setAccountMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-1.5 px-3 py-2 text-left text-[12px] font-semibold text-[#0B2545] hover:bg-[#F4F7FB]"
+                  >
+                    <LogOut size={13} strokeWidth={2.4} className="text-[#0B2545]/60" /> Sign Out
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              data-testid="auth-open-btn"
+              onClick={openAuthModal}
+              className="flex h-9 items-center gap-1.5 rounded-full bg-[#0B2545] px-3 text-[11px] font-bold text-white shadow-[0_6px_16px_rgba(11,37,69,0.28)]"
+            >
+              <UserRound size={13} strokeWidth={2.5} />
+              Sign In / Sign Up
+            </button>
+          )}
         </div>
       )}
     </header>
