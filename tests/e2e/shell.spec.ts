@@ -154,6 +154,9 @@ test.describe('glass portals — theme, RBAC, and wizard flows', () => {
 
   test('My Trips shows pizza-tracker milestones for seeded trips', async ({ page }) => {
     await page.goto('/');
+    // personal history is account-gated — demo login first
+    await page.getByTestId('auth-open-btn').click();
+    await page.getByTestId('demo-login-btn').click();
     await page.getByTestId('nav-item-trips').click();
     await expect(page.getByTestId('trip-id').first()).toBeVisible();
     await expect(page.getByText('BSS-90421')).toBeVisible();

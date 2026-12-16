@@ -13,13 +13,13 @@
  * session Light/Dark mode (toggled from the header).
  */
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { apiGateway, type ApiGateway } from '@/services/apiGateway';
 import { useEcosystem } from '@/services/useEcosystem';
 import { BottomNav } from '@/shell/BottomNav';
 import { GlassBackdrop } from '@/shell/GlassBackdrop';
 import { PortalHeader } from '@/shell/PortalHeader';
-import { onPortalPopState, portalFromPath, pushPortalPath } from '@/shell/routing';
+import { onPortalPopState, parseLocation, pushPortalPath, pushVisaPath } from '@/shell/routing';
 import { AdminPortal } from '@/portals/admin/AdminPortal';
 import { ClientPortal } from '@/portals/client/ClientPortal';
 import { CockpitPortal } from '@/portals/cockpit/CockpitPortal';
@@ -28,25 +28,46 @@ import type { PortalId, StaffRole, Theme } from '@/types/ecosystem';
 export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
   const state = useEcosystem(gateway);
   const { activePortal, activeRole, activeTabByPortal, theme } = state.session;
+  const [visaSlug, setVisaSlug] = useState<string | null>(() => parseLocation().visaSlug);
 
-  // URL-driven portals: / = Client, /admin = Admin, /cockpit = Cockpit.
-  // Every portal has its own address, but navigation is client-side
+  // URL-driven views: / = Client, /admin = Admin, /cockpit = Cockpit,
+  // /visa/:slug = dedicated Country Visa Page. Navigation is client-side
   // (pushState / popstate) so the app never reloads — the apiGateway
   // singleton stays mounted and the central database + live cross-portal
-  // sync keep working across portal moves.
+  // sync keep working across every move.
   useEffect(() => {
-    const fromUrl = portalFromPath();
-    if (fromUrl !== state.session.activePortal) gateway.switchPortal(fromUrl);
-    return onPortalPopState((portal) => gateway.switchPortal(portal));
+    const fromUrl = parseLocation();
+    if (fromUrl.portal !== state.session.activePortal) gateway.switchPortal(fromUrl.portal);
+    setVisaSlug(fromUrl.visaSlug);
+    return onPortalPopState((loc) => {
+      gateway.switchPortal(loc.portal);
+      setVisaSlug(loc.visaSlug);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const onSwitchPortal = (portal: PortalId) => {
     pushPortalPath(portal);
+    setVisaSlug(null);
     gateway.switchPortal(portal);
   };
+
+  const onNavigateVisa = (slug: string | null) => {
+    if (slug) {
+      pushVisaPath(slug);
+      gateway.switchPortal('client');
+    } else {
+      pushPortalPath('client');
+    }
+    setVisaSlug(slug);
+  };
+
   const onSwitchRole = (role: StaffRole) => gateway.switchRole(role);
-  const onSelectTab = (tab: string) => gateway.setActiveTab(activePortal, tab);
+  const onSelectTab = (tab: string) => {
+    // Leaving a country page for a tab always returns to the client root URL.
+    if (visaSlug) onNavigateVisa(null);
+    gateway.setActiveTab(activePortal, tab);
+  };
   const onToggleTheme = () => gateway.setTheme(theme === 'dark' ? 'light' : 'dark');
 
   // Client = daylight always; Admin/Cockpit follow the session theme.
@@ -74,7 +95,12 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
         className="relative z-10 flex-1 min-h-0 space-y-3.5 overflow-y-auto overflow-x-hidden px-3 pt-2 pb-[96px]"
       >
         {activePortal === 'client' && (
-          <ClientPortal gateway={gateway} activeTab={activeTabByPortal.client} />
+          <ClientPortal
+            gateway={gateway}
+            activeTab={activeTabByPortal.client}
+            visaSlug={visaSlug}
+            onNavigateVisa={onNavigateVisa}
+          />
         )}
         {activePortal === 'admin' && (
           <AdminPortal gateway={gateway} activeTab={activeTabByPortal.admin} theme={theme} />

@@ -1,46 +1,67 @@
 import { test, expect } from '@playwright/test';
 
-test.describe('client flows — visa search → wizard, flights → booking', () => {
+test.describe('client flows — country pages, flights booking, auth & account', () => {
   test.use({ viewport: { width: 430, height: 932 } });
 
-  test('hero search: searching + selecting a destination opens visa details and the wizard', async ({ page }) => {
+  test('hero search + country cards route to full /visa/:slug pages and launch the wizard', async ({ page }) => {
     const cases = [
-      { keyword: 'France', iso: 'FR', name: 'France' },
-      { keyword: 'UAE', iso: 'AE', name: 'United Arab Emirates' },
-      { keyword: 'UK', iso: 'GB', name: 'United Kingdom' },
-      { keyword: 'Poland', iso: 'PL', name: 'Poland' },
+      { keyword: 'France', slug: 'france', name: 'France' },
+      { keyword: 'UAE', slug: 'united-arab-emirates', name: 'United Arab Emirates' },
+      { keyword: 'UK', slug: 'united-kingdom', name: 'United Kingdom' },
+      { keyword: 'Poland', slug: 'poland', name: 'Poland' },
     ];
 
-    for (const { keyword, iso, name } of cases) {
+    for (const { keyword, slug, name } of cases) {
       await page.goto('/');
-
-      // SEARCH path — the hero widget filters to exactly that country
       await page.getByTestId('visas-search').fill(keyword);
       const cards = page.getByTestId('country-card');
       await expect(cards).toHaveCount(1);
       await expect(cards.first()).toContainText(name);
 
-      // SELECT path — the destination dropdown opens that country's visa details
-      await page.getByTestId('destination-select').selectOption(iso);
-      const drawer = page.getByTestId('visa-detail-drawer');
-      await expect(drawer).toBeVisible();
-      await expect(drawer).toContainText(name);
+      // Clicking the card navigates to the dedicated country page
+      await cards.first().click();
+      await expect(page).toHaveURL(new RegExp(`/visa/${slug}$`));
+      await expect(page.getByTestId('country-visa-page')).toBeVisible();
+      await expect(page.getByTestId('visa-hero')).toContainText(name);
+      await expect(page.getByTestId('visa-hero')).toContainText(/Get Visa by/);
+      await expect(page.getByTestId('visa-hero')).toContainText(/% approval/);
+      await expect(page.getByTestId('visa-fee-breakdown')).toContainText(/government/i);
+      await expect(page.getByTestId('visa-fee-breakdown')).toContainText(/concierge/i);
+      await expect(page.getByTestId('visa-timeline')).toBeVisible();
+      await expect(page.getByTestId('visa-docs-list')).toBeVisible();
+      await expect(page.getByTestId('visa-faq')).toContainText(name);
 
-      // …and the details launch the application wizard
-      await page.getByTestId('client-apply-zero-hassle').click();
+      // Interactive category tabs keep the page live
+      for (const tab of ['e_visa', 'tourist', 'business', 'work_employment']) {
+        await page.getByTestId(`visa-category-tab-${tab}`).click();
+        await expect(page.getByTestId('country-visa-page')).toBeVisible();
+      }
+
+      // CTA launches the application wizard pre-filled for this country
+      await page.getByTestId('visa-apply-cta').click();
       await expect(page.getByTestId('application-wizard')).toBeVisible();
+      await expect(page.getByTestId('application-wizard')).toContainText(name);
       await page.getByTestId('dialog-close').click();
       await expect(page.getByTestId('application-wizard')).toBeHidden();
+
+      // Back returns to the directory
+      await page.getByTestId('visa-back').click();
+      await expect(page).toHaveURL(/\/$/);
+      await expect(page.getByTestId('country-card').first()).toBeVisible();
     }
   });
 
-  test('hero search: Check Visa opens the first match for the typed keyword', async ({ page }) => {
+  test('destination dropdown and Check Visa open the full country page', async ({ page }) => {
+    await page.goto('/');
+    await page.getByTestId('destination-select').selectOption('FR');
+    await expect(page).toHaveURL(/\/visa\/france$/);
+    await expect(page.getByTestId('country-visa-page')).toBeVisible();
+
     await page.goto('/');
     await page.getByTestId('visas-search').fill('UAE');
     await page.getByTestId('check-visa-btn').click();
-    const drawer = page.getByTestId('visa-detail-drawer');
-    await expect(drawer).toBeVisible();
-    await expect(drawer).toContainText('United Arab Emirates');
+    await expect(page).toHaveURL(/\/visa\/united-arab-emirates$/);
+    await expect(page.getByTestId('country-visa-page')).toBeVisible();
   });
 
   test('flights: From/To city select → search → Select Flight lands in booking checkout', async ({ page }) => {
@@ -72,10 +93,70 @@ test.describe('client flows — visa search → wizard, flights → booking', ()
     await expect(booking).toContainText('$412');
     await expect(cards.first().getByTestId('select-flight')).toContainText('Selected');
 
-    // Checkout handoff + removal
+    // A guest cannot check out — the auth modal opens instead
     await page.getByTestId('booking-continue').click();
-    await expect(page.getByTestId('toast')).toContainText(/concierge/i);
+    await expect(page.getByTestId('auth-modal')).toBeVisible();
+    await page.getByTestId('dialog-close').click();
+
+    // Removal works for guests
     await page.getByTestId('booking-remove').click();
     await expect(booking).toBeHidden();
+  });
+
+  test('sign up, sign in, demo login — account pill and gated personal tabs', async ({ page }) => {
+    await page.goto('/');
+
+    // Guest gate: personal history prompts login, browsing stays free
+    await page.getByTestId('nav-item-trips').click();
+    await expect(page.getByTestId('login-required-prompt')).toBeVisible();
+    await page.getByTestId('nav-item-visas').click();
+    await expect(page.getByTestId('country-card').first()).toBeVisible();
+
+    // Create account
+    await page.getByTestId('auth-open-btn').click();
+    await page.getByTestId('auth-mode-signup').click();
+    await page.getByTestId('signup-name').fill('Nusrat Jahan');
+    await page.getByTestId('signup-email').fill('nusrat@example.com');
+    await page.getByTestId('signup-phone').fill('+8801712345678');
+    await page.getByTestId('signup-nationality').selectOption('BD');
+    await page.getByTestId('signup-password').fill('secret123');
+    await page.getByTestId('signup-submit').click();
+    await expect(page.getByTestId('auth-modal')).toBeHidden();
+    await expect(page.getByTestId('account-pill')).toContainText('Nusrat');
+
+    // Session survives a reload
+    await page.reload();
+    await expect(page.getByTestId('account-pill')).toContainText('Nusrat');
+
+    // Personal tabs open for the authenticated account
+    await page.getByTestId('nav-item-trips').click();
+    await expect(page.getByTestId('trip-id').first()).toBeVisible();
+    await page.getByTestId('nav-item-office').click();
+    await expect(page.getByTestId('office-consultant')).toBeVisible();
+
+    // Sign out
+    await page.getByTestId('account-pill').click();
+    await page.getByTestId('sign-out-btn').click();
+    await expect(page.getByTestId('auth-open-btn')).toBeVisible();
+
+    // Sign back in with the saved credentials
+    await page.getByTestId('auth-open-btn').click();
+    await page.getByTestId('signin-identifier').fill('nusrat@example.com');
+    await page.getByTestId('signin-password').fill('secret123');
+    await page.getByTestId('signin-submit').click();
+    await expect(page.getByTestId('auth-modal')).toBeHidden();
+    await expect(page.getByTestId('account-pill')).toContainText('Nusrat');
+
+    // One-Click Demo Login + wizard auto-fill from the saved profile
+    await page.getByTestId('account-pill').click();
+    await page.getByTestId('sign-out-btn').click();
+    await page.getByTestId('auth-open-btn').click();
+    await page.getByTestId('demo-login-btn').click();
+    await expect(page.getByTestId('auth-modal')).toBeHidden();
+    await expect(page.getByTestId('account-pill')).toContainText('Demo');
+    await page.getByTestId('nav-item-visas').click();
+    await page.getByTestId('client-open-wizard').click();
+    await expect(page.getByTestId('applicant-fullName')).toHaveValue('Demo Traveler');
+    await page.getByTestId('dialog-close').click();
   });
 });
