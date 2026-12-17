@@ -1,0 +1,28 @@
+# Render one-click Blueprint for the BSS Global FastAPI orchestrator.
+# https://render.com/deploy?repo=https://github.com/vintexit/bssglobal
+#
+# Deploy: Render dashboard → New → Blueprint → select vintexit/bssglobal.
+# Only SUPABASE_SERVICE_ROLE_KEY is prompted (keep it SERVER-ONLY);
+# JWT_SECRET auto-generates. Health check: /health
+services:
+  - type: web
+    name: bssglobal-api
+    runtime: docker
+    rootDir: backend
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: ENVIRONMENT
+        value: production
+      # Strict CORS — the production client origin (+ local dev origins).
+      - key: CORS_ORIGINS
+        value: https://bssglobal.vercel.app,http://localhost:5173,http://127.0.0.1:5173
+      # Generate a strong HS256 secret automatically.
+      - key: JWT_SECRET
+        generateValue: true
+      - key: SUPABASE_URL
+        value: https://fvyyjjlmxxlxkafaiqan.supabase.co
+      # SERVER-ONLY. Prompted at blueprint deploy — paste from Supabase
+      # Dashboard → Settings → API → service_role key (never VITE_-prefixed).
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false

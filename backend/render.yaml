@@ -1,10 +1,13 @@
-# Render one-click deploy for the BSS Global FastAPI orchestrator.
-# https://render.com/docs/blueprint-spec
+# Render service definition for the BSS Global FastAPI orchestrator.
+# NOTE: the canonical one-click Blueprint lives at the repo ROOT
+# (render.yaml) so Render discovers it — use that for deploys:
+#   https://render.com/deploy?repo=https://github.com/vintexit/bssglobal
+# Command: uvicorn app.main:app --host 0.0.0.0 --port $PORT (see Dockerfile)
 services:
   - type: web
     name: bssglobal-api
     runtime: docker
-    rootDir: backend
+    rootDir: .
     plan: starter
     healthCheckPath: /health
     envVars:
@@ -16,8 +19,9 @@ services:
       # Generate a strong HS256 secret: openssl rand -hex 32
       - key: JWT_SECRET
         generateValue: true
-      # Supabase — service role key stays SERVER-SIDE only, never VITE_-prefixed.
       - key: SUPABASE_URL
-        sync: false
+        value: https://fvyyjjlmxxlxkafaiqan.supabase.co
+      # SERVER-ONLY. Prompted at blueprint deploy — paste from Supabase
+      # Dashboard → Settings → API → service_role key (never VITE_-prefixed).
       - key: SUPABASE_SERVICE_ROLE_KEY
         sync: false
