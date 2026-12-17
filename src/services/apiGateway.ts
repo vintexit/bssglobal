@@ -95,6 +95,24 @@ const LIVE_API_TOKEN = ENV.VITE_API_TOKEN ?? '';
 /** True when the frontend is wired to the live FastAPI backend. */
 export const isLiveApiMode = API_BASE_URL.length > 0;
 
+// ── Live API error surfacing ─────────────────────────────────
+// In live mode a failed backend call is NEVER silent: the error is
+// logged, stored, and broadcast so the shell can show it to the user.
+
+let lastApiError: string | null = null;
+
+export function getLastApiError(): string | null {
+  return lastApiError;
+}
+
+function reportApiError(message: string): void {
+  lastApiError = message;
+  console.error('[BSS live API]', message);
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('bss:api-error', { detail: { message } }));
+  }
+}
+
 async function liveFetchJson<T>(path: string, init?: RequestInit): Promise<T | null> {
   if (!isLiveApiMode) return null;
   try {
@@ -104,10 +122,14 @@ async function liveFetchJson<T>(path: string, init?: RequestInit): Promise<T | n
     };
     if (LIVE_API_TOKEN) headers.Authorization = `Bearer ${LIVE_API_TOKEN}`;
     const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
-    if (!res.ok) return null;
+    if (!res.ok) {
+      reportApiError(`Live API ${res.status} on ${init?.method ?? 'GET'} ${path}`);
+      return null;
+    }
     return (await res.json()) as T;
   } catch {
-    return null; // backend unreachable — the local store keeps serving the UI
+    reportApiError(`Live API unreachable on ${init?.method ?? 'GET'} ${path} — check VITE_API_BASE_URL / CORS`);
+    return null;
   }
 }
 

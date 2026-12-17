@@ -79,10 +79,10 @@ for (const viewport of VIEWPORTS) {
 
     test('portals live at separate URLs and staff links navigate between them', async ({ page }) => {
       // Each portal has its own address — no internal portal buttons on the client site.
-      await page.goto('/cockpit');
+      await page.goto('/cockpit?demo=true');
       await expect(page.getByTestId('call-card').first()).toBeVisible();
 
-      await page.goto('/admin');
+      await page.goto('/admin?demo=true');
       await expect(page.getByTestId('revenue-period-today')).toBeVisible();
       // client site exposes no portal/role controls
       await page.goto('/');
@@ -91,7 +91,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.getByTestId('portal-link-admin')).toHaveCount(0);
 
       // Staff portal links navigate client-side (SPA state survives)
-      await page.goto('/admin');
+      await page.goto('/admin?demo=true');
       await page.getByTestId('portal-link-cockpit').click();
       await expect(page).toHaveURL(/\/cockpit$/);
       await expect(page.getByTestId('call-card').first()).toBeVisible();
@@ -121,7 +121,7 @@ test.describe('glass portals — theme, RBAC, and wizard flows', () => {
   });
 
   test('RBAC: super admin sees gateway registry, consultant sees the lock', async ({ page }) => {
-    await page.goto('/cockpit');
+    await page.goto('/cockpit?demo=true');
     await page.getByTestId('nav-item-gateway').click();
     await expect(page.getByText(/Supabase PostgreSQL/)).toBeVisible();
 
@@ -153,7 +153,7 @@ test.describe('glass portals — theme, RBAC, and wizard flows', () => {
   });
 
   test('My Trips shows pizza-tracker milestones for seeded trips', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?demo=true');
     // personal history is account-gated — demo login first
     await page.getByTestId('auth-open-btn').click();
     await page.getByTestId('demo-login-btn').click();

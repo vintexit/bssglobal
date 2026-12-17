@@ -345,6 +345,8 @@ export interface HotelOffer {
   reviewCount: number;
   pricePerNightUsd: number;
   tags: string[];
+  /** Local verified photo asset under /public/hotels/. */
+  imageUrl: string;
 }
 
 export interface ComboDeal {

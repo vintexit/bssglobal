@@ -22,6 +22,8 @@ import {
 import type { ApiGateway } from '@/services/apiGateway';
 import { simulatedExtractedName } from '@/services/engines';
 import { computeComboQuote, computeVisaQuote } from '@/services/feeMath';
+import { getCitizenOf, insuranceLabelFor, rulesForPassport } from '@/services/visaPolicy';
+import { demoModeEnabled } from '@/services/productionFlags';
 import { Modal, Sheet, Switch } from '@/shell/ui';
 import DocumentVaultPanel from '@/portals/client/DocumentVaultPanel';
 import type {
@@ -73,7 +75,8 @@ export function ApplicationWizard({
   const iso2 = launch.mode === 'combo' ? launch.combo.iso2 : launch.iso2;
   const category = launch.mode === 'combo' ? launch.combo.category : launch.category;
   const country = gateway.getCountry(iso2);
-  const rule = country.visaRules.find((r) => r.category === category) ?? country.visaRules[0]!;
+  const policyRules = rulesForPassport(country, getCitizenOf());
+  const rule = policyRules.find((r) => r.category === category) ?? policyRules[0]!;
 
   const [form, setForm] = useState<ApplicantProfile>({
     fullName: prefill?.fullName ?? '',
@@ -97,12 +100,14 @@ export function ApplicationWizard({
           hotelNights: launch.combo.nights,
           itineraryDays: 5,
           translatedDocCount: 2,
+          insuranceLabel: insuranceLabelFor(iso2),
         })
       : computeVisaQuote({
           visaFeeUsd: rule.feeUsd,
           zeroHassle,
           itineraryDays: 5,
           translatedDocCount: zeroHassle ? 2 : 0,
+          insuranceLabel: insuranceLabelFor(iso2),
         });
 
   const runScan = () => {
@@ -155,7 +160,7 @@ export function ApplicationWizard({
   };
 
   const fields: ReadonlyArray<{ key: keyof ApplicantProfile; label: string; placeholder: string; type?: string }> = [
-    { key: 'fullName', label: 'Full name (as in passport)', placeholder: 'e.g. Demo Traveler' },
+    { key: 'fullName', label: 'Full name (as in passport)', placeholder: demoModeEnabled() ? 'e.g. Demo Traveler' : 'e.g. Full Name as on Passport' },
     { key: 'passportNumber', label: 'Passport number', placeholder: 'e.g. BD1234567' },
     { key: 'dateOfBirth', label: 'Date of birth', placeholder: 'YYYY-MM-DD', type: 'date' },
     { key: 'passportExpiry', label: 'Passport expiry', placeholder: 'YYYY-MM-DD', type: 'date' },
@@ -338,6 +343,7 @@ export function ApplicationWizard({
           <button
             type="button"
             data-testid="client-checkout"
+            data-primary-cta="true"
             onClick={checkout}
             className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#006CE4] py-3 text-[13px] font-bold text-white shadow-[0_8px_20px_rgba(0,108,228,0.35)]"
           >
