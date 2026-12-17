@@ -115,6 +115,13 @@ export function VisasDirectory({
     return set;
   }, [state.countries, citizenOf]);
 
+  // Stable option list for the native Destination <select> (memoized so a
+  // re-render never rebuilds the DOM the user is interacting with).
+  const sortedCountries = useMemo(
+    () => [...state.countries].sort((a, b) => a.name.localeCompare(b.name)),
+    [state.countries],
+  );
+
   // Active search/filter shows every match; browsing paginates for scanability.
   const filtering = query.trim() !== '' || category !== 'all';
   const visible = filtering ? results : results.slice(0, visibleCount);
@@ -189,19 +196,20 @@ export function VisasDirectory({
               data-testid="destination-select"
               value={destinationPick}
               onChange={(e) => {
+                // Selection is a pure controlled-state change — navigation
+                // happens on "Check Visa" (never mid-selection: auto-nav here
+                // unmounts the <select> and freezes tools on value="").
                 setDestinationPick(e.target.value);
-                go(state.countries.find((c) => c.iso2 === e.target.value));
+                setCheckVisaError(null);
               }}
               className="w-full bg-transparent font-semibold text-[#0B2545] outline-none"
             >
               <option value="">Select country…</option>
-              {[...state.countries]
-                .sort((a, b) => a.name.localeCompare(b.name))
-                .map((c) => (
-                  <option key={c.iso2} value={c.iso2}>
-                    {c.name} ({c.iso2})
-                  </option>
-                ))}
+              {sortedCountries.map((c) => (
+                <option key={c.iso2} value={c.iso2}>
+                  {c.name} ({c.iso2})
+                </option>
+              ))}
             </select>
           </label>
           <button

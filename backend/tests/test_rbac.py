@@ -124,3 +124,73 @@ def test_unknown_permission_is_rejected(client, auth_headers):
 def test_invalid_token_is_401(client):
     res = client.get("/handoffs", headers={"Authorization": "Bearer not-a-jwt"})
     assert res.status_code == 401
+
+
+# ── Supabase claim source: app_metadata.role ONLY ──────────────────
+# `user_metadata` is client-writable. A user who sets
+# user_metadata.role = "super_admin" themselves must be denied; only
+# app_metadata.role (service-role writable) grants staff access.
+
+from jose import jwt as _jwt  # noqa: E402
+
+
+def _custom_token(claims: dict) -> dict[str, str]:
+    token = _jwt.encode(claims, "test-secret", algorithm="HS256")
+    return {"Authorization": f"Bearer {token}"}
+
+
+def test_spoofed_user_metadata_role_is_denied(client):
+    token_claims = {
+        "sub": "usr-attacker",
+        "role": "authenticated",  # Supabase postgres-role claim — not a staff role
+        "app_metadata": {},
+        "user_metadata": {"role": "super_admin"},  # client-writable spoof
+    }
+    headers = _custom_token(token_claims)
+    assert client.get("/admin/finance/revenue", headers=headers).status_code == 403
+    assert client.get("/handoffs", headers=headers).status_code == 403
+    assert client.get("/files", headers=headers).status_code == 403
+
+
+def test_client_app_metadata_with_spoofed_user_metadata_denied(client):
+    token_claims = {
+        "sub": "usr-2",
+        "role": "authenticated",
+        "app_metadata": {"role": "client"},
+        "user_metadata": {"role": "super_admin"},  # spoof ignored
+    }
+    res = client.get("/admin/finance/revenue", headers=_custom_token(token_claims))
+    assert res.status_code == 403
+    assert "view_financials" in res.json()["detail"]
+
+
+def test_app_metadata_role_super_admin_grants_access(client):
+    token_claims = {
+        "sub": "usr-boss",
+        "role": "authenticated",
+        "app_metadata": {"role": "super_admin"},  # service-role provisioned
+        "user_metadata": {},
+    }
+    assert client.get("/admin/finance/revenue", headers=_custom_token(token_claims)).status_code == 200
+
+
+def test_app_metadata_takes_priority_over_top_level_claim(client):
+    token_claims = {
+        "sub": "usr-4",
+        "role": "super_admin",  # stale/legacy claim must NOT win
+        "app_metadata": {"role": "visa_consultant"},  # authoritative
+        "user_metadata": {"role": "super_admin"},
+    }
+    res = client.get("/admin/finance/revenue", headers=_custom_token(token_claims))
+    assert res.status_code == 403
+    assert "view_financials" in res.json()["detail"]
+
+
+def test_unknown_app_metadata_role_is_rejected_not_downgraded(client):
+    token_claims = {
+        "sub": "usr-5",
+        "role": "super_admin",
+        "app_metadata": {"role": "root"},  # invalid — must not fall through
+        "user_metadata": {},
+    }
+    assert client.get("/admin/finance/revenue", headers=_custom_token(token_claims)).status_code == 403

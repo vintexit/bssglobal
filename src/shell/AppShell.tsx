@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from 'react';
 import { apiGateway, type ApiGateway } from '@/services/apiGateway';
 import { useEcosystem } from '@/services/useEcosystem';
 import { demoModeEnabled } from '@/services/productionFlags';
-import { roleAllowedOnPortal, useStaffAuth } from '@/services/staffAuth';
+import { staffGateActive, useStaffAuth } from '@/services/staffAuth';
 import StaffGate from '@/portals/staff/StaffGate';
 import { BottomNav } from '@/shell/BottomNav';
 import { GlassBackdrop } from '@/shell/GlassBackdrop';
@@ -39,7 +39,7 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
   // Production: internal portals sit behind the staff auth gate. Demo mode
   // (?demo=true) keeps the instant switcher experience for previews/QA.
   const gateActive = (portal: 'admin' | 'cockpit'): boolean =>
-    !demoMode && !(staffUser && roleAllowedOnPortal(staffUser.role, portal));
+    staffGateActive(portal, demoMode, staffUser);
 
   // Keep the active RBAC role aligned with the signed-in staff member.
   useEffect(() => {

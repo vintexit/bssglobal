@@ -142,4 +142,20 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     fireEvent.click(screen.getByTestId('theme-toggle'));
     expect(gateway.getState().session.theme).toBe('light');
   });
+
+  it('production mode: /admin and /cockpit are denied behind the staff sign-in gate', () => {
+    // No demo mode, no signed-in staff session — portals must stay locked.
+    window.sessionStorage.removeItem('bssglobal.demo');
+    window.localStorage.removeItem('bssglobal.staff.session');
+    const gateway = createEcosystem();
+    render(<AppShell gateway={gateway} />);
+
+    goTo('/admin');
+    expect(screen.getByTestId('staff-login-gate')).toBeTruthy();
+    expect(screen.queryByTestId('revenue-period-today')).toBeNull();
+
+    goTo('/cockpit');
+    expect(screen.getByTestId('staff-login-gate')).toBeTruthy();
+    expect(screen.queryByTestId('cockpit-ops-board')).toBeNull();
+  });
 });
