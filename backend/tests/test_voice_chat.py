@@ -112,3 +112,16 @@ def test_health_reports_voice_brain(client: TestClient):
     body = client.get("/health").json()
     assert "groq" in body["integrations"]
     assert body["integrations"]["voice_stack"] in {"groq", "simulated"}
+
+
+def test_twiml_hands_the_call_to_the_stream(client):
+    """The caller should hear the agent's own Bangla greeting, not a US-English
+    Polly preamble, and the line should hang up when the stream ends."""
+    res = client.get("/voice-swarm/twiml?agentId=agt-sara")
+
+    assert res.status_code == 200
+    body = res.text
+    assert "<Stream" in body and "wss://" in body
+    assert 'value="agt-sara"' in body
+    assert "<Say" not in body  # no robot preamble before the agent speaks
+    assert "<Hangup/>" in body  # no 60 s of dead air after the stream
