@@ -73,11 +73,15 @@ describe('destination slugs + URL routing', () => {
   });
 
   it('parses portal and visa routes', () => {
-    expect(parseLocation('/')).toEqual({ portal: 'client', visaSlug: null });
-    expect(parseLocation('/admin')).toEqual({ portal: 'admin', visaSlug: null });
-    expect(parseLocation('/cockpit')).toEqual({ portal: 'cockpit', visaSlug: null });
-    expect(parseLocation('/visa/united-kingdom')).toEqual({ portal: 'client', visaSlug: 'united-kingdom' });
-    expect(parseLocation('/visa/france/')).toEqual({ portal: 'client', visaSlug: 'france' });
+    expect(parseLocation('/')).toEqual({ portal: 'client', visaSlug: null, notFound: false });
+    expect(parseLocation('/admin')).toEqual({ portal: 'admin', visaSlug: null, notFound: false });
+    expect(parseLocation('/cockpit')).toEqual({ portal: 'cockpit', visaSlug: null, notFound: false });
+    expect(parseLocation('/visa/united-kingdom')).toEqual({
+      portal: 'client',
+      visaSlug: 'united-kingdom',
+      notFound: false,
+    });
+    expect(parseLocation('/visa/france/')).toEqual({ portal: 'client', visaSlug: 'france', notFound: false });
   });
 
   it('formats delivery dates and validity labels', () => {
