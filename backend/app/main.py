@@ -64,6 +64,12 @@ def create_app() -> FastAPI:
                 "deepgram": s.integration_mode(s.deepgram_api_key),
                 "openai": s.integration_mode(s.openai_api_key),
                 "anthropic": s.integration_mode(s.anthropic_api_key),
+                "groq": s.integration_mode(s.groq_api_key),
+                "voice_stack": (
+                    "groq"
+                    if s.groq_api_key
+                    else "simulated"
+                ),
                 "amadeus": s.integration_mode(s.amadeus_client_id, s.amadeus_client_secret),
                 "duffel": s.integration_mode(s.duffel_api_token),
                 "allianz": s.integration_mode(s.allianz_api_key),

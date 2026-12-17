@@ -56,6 +56,16 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
     anthropic_api_key: str = ""
 
+    # ── Groq — the voice brain (Whisper STT + gpt-oss LLM + Orpheus TTS) ──
+    # One key runs the whole conversation loop, so the swarm works without
+    # LiveKit / Twilio / Deepgram / ElevenLabs.
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = "openai/gpt-oss-120b"
+    groq_stt_model: str = "whisper-large-v3-turbo"
+    groq_tts_model: str = "canopylabs/orpheus-v1-english"
+    groq_tts_voice: str = "troy"
+
     # ── Travel, B2B & insurance ─────────────────────────────────
     amadeus_client_id: str = ""
     amadeus_client_secret: str = ""

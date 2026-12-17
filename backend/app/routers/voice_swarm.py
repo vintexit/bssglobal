@@ -6,7 +6,8 @@ and staff supervisory actions (listen live, whisper, warm transfer).
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from pydantic import BaseModel, Field
 
 from app.core.config import get_settings
 from app.core.security import Permission, CurrentUser, get_current_user, require_permission
@@ -18,6 +19,7 @@ from app.models.schemas import (
     WhisperRequest,
 )
 from app.services.events import broadcast
+from app.services import voice_llm
 from app.services.store import get_store, now_iso
 
 router = APIRouter(prefix="/voice-swarm", tags=["voice-swarm"])
@@ -189,3 +191,81 @@ def warm_transfer(call_id: str, user: CurrentUser = Depends(require_permission(P
         "detail": f"{user.id} is taking over the call with full AI context.",
         "transcriptTail": transcript[-3:],
     }
+
+
+# ── Conversation loop (Groq brain: STT + LLM + TTS) ────────────
+#
+# These three routes are what make the agent talkable without any
+# telephony vendor: the browser records, the backend transcribes, thinks
+# and optionally speaks back.
+
+
+class ChatTurn(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    content: str = Field(max_length=4000)
+
+
+class ChatRequest(BaseModel):
+    agentId: str = "agt-sara"
+    message: str = Field(min_length=1, max_length=4000)
+    history: list[ChatTurn] = Field(default_factory=list)
+
+
+class ChatReply(BaseModel):
+    agentId: str
+    reply: str
+    provider: str
+    model: str | None = None
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=2000)
+
+
+class TranscriptOut(BaseModel):
+    text: str
+
+
+@router.post("/chat", response_model=ChatReply)
+def chat_turn(payload: ChatRequest, user: CurrentUser = Depends(get_current_user)) -> dict:
+    """One conversational turn with a swarm agent."""
+    agent = get_store().get_agent(payload.agentId)
+    result = voice_llm.chat(
+        agent,
+        payload.message,
+        [turn.model_dump() for turn in payload.history],
+    )
+    return {"agentId": payload.agentId, **result}
+
+
+@router.post("/transcribe", response_model=TranscriptOut)
+async def transcribe_turn(
+    file: UploadFile = File(...),
+    user: CurrentUser = Depends(get_current_user),
+) -> dict:
+    """Speech to text for a recorded clip (Whisper on Groq)."""
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Empty audio upload")
+    if len(data) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE, detail="Audio too large")
+    text = voice_llm.transcribe(data, file.filename or "audio.webm", file.content_type or "audio/webm")
+    if not text:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Speech recognition is unavailable",
+        )
+    return {"text": text}
+
+
+@router.post("/speak")
+def speak(payload: SpeakRequest, user: CurrentUser = Depends(get_current_user)) -> Response:
+    """Text to speech. 503 means the client should use its own voice."""
+    audio = voice_llm.synthesize(payload.text)
+    if audio is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Neural voice unavailable",
+        )
+    data, mime = audio
+    return Response(content=data, media_type=mime)
