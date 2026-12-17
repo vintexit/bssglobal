@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from fastapi.testclient import TestClient
+
+from app.core.config import Settings, set_settings
 from app.core.security import Role
+from app.main import create_app
 
 
 def test_anonymous_is_rejected_when_not_allowed(client):
@@ -194,3 +198,39 @@ def test_unknown_app_metadata_role_is_rejected_not_downgraded(client):
         "user_metadata": {},
     }
     assert client.get("/admin/finance/revenue", headers=_custom_token(token_claims)).status_code == 403
+
+
+def test_anonymous_fallback_is_client_role_never_super_admin(store):
+    """Guest fallback must be least-privileged: orders yes, financials no."""
+    set_settings(Settings(environment="development", allow_anonymous=True, jwt_secret="test-secret"))
+    try:
+        anon = TestClient(create_app())
+
+        res = anon.get("/admin/finance/revenue")
+        assert res.status_code == 403
+        assert "view_financials" in res.json()["detail"]
+
+        created = anon.post(
+            "/applications/orders",
+            json={
+                "kind": "visa",
+                "clientUserId": "cli-anon",
+                "clientName": "Walk-in Guest",
+                "applicant": {
+                    "fullName": "Walk-in Guest",
+                    "passportNumber": "BD9999999",
+                    "nationalityIso2": "BD",
+                    "dateOfBirth": "1992-02-02",
+                    "passportExpiry": "2032-02-02",
+                },
+                "targetIso2": "AE",
+                "category": "e_visa",
+                "zeroHassle": False,
+            },
+        )
+        assert created.status_code == 201, created.text
+
+        denied = anon.post("/admin/master-brain/query", json={"query": "revenue"})
+        assert denied.status_code == 403
+    finally:
+        set_settings(None)
