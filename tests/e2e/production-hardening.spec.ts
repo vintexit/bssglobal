@@ -67,6 +67,29 @@ for (const viewport of VIEWPORTS) {
       await expect(page).toHaveURL('/');
     });
 
+    test('hero Destination dropdown + Check Visa: selection sticks, then navigates', async ({ page }) => {
+      await page.goto('/');
+      await page.getByTestId('nav-item-visas').click();
+
+      // Controlled select: value must survive re-renders (no frozen value="")
+      const select = page.getByTestId('destination-select');
+      await select.selectOption('FR');
+      await expect(select).toHaveValue('FR');
+      await expect(page).toHaveURL('/');
+      // selecting clears any stale inline error
+      await page.getByTestId('check-visa-btn').click();
+      await expect(page).toHaveURL(/\/visa\/france$/);
+      await expect(page.getByTestId('country-visa-page')).toBeVisible();
+
+      // second pass from a fresh directory visit
+      await page.goto('/');
+      await page.getByTestId('nav-item-visas').click();
+      await select.selectOption('AE');
+      await expect(select).toHaveValue('AE');
+      await page.getByTestId('check-visa-btn').click();
+      await expect(page).toHaveURL(/\/visa\/united-arab-emirates$/);
+    });
+
     test('tab switch always resets the scroll position to 0', async ({ page }) => {
       await page.goto('/');
       await page.getByTestId('nav-item-visas').click();

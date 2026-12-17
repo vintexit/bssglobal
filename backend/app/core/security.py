@@ -5,6 +5,12 @@ Roles (per spec): super_admin · senior_manager · work_permit_officer ·
 visa_consultant · client. Guards are FastAPI dependencies built by
 `require_permission(...)`, mirroring the frontend ROLE_PERMISSIONS map
 and the Postgres RLS policies in supabase/migrations/001.
+
+SECURITY — role claim source: staff roles are read from `app_metadata.role`
+(server / service-role writable) on Supabase-issued tokens, or from the
+signed top-level `role` claim on locally minted tokens (HS256 with the
+server-only JWT_SECRET). `user_metadata` is client-writable and is NEVER
+consulted for authorization.
 """
 
 from __future__ import annotations
@@ -144,6 +150,36 @@ def decode_token(token: str) -> dict:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {exc}") from exc
 
 
+def resolve_role(claims: dict) -> Role:
+    """Resolve the caller's staff role from verified token claims.
+
+    Priority:
+      1. ``app_metadata.role`` — Supabase-issued tokens; writable only by
+         the service role / admin tooling. If present it is authoritative:
+         an unknown value is rejected, never silently downgraded.
+      2. Top-level ``role`` — locally minted tokens (create_access_token);
+         trusted because only the server holds the HS256 signing secret.
+
+    ``user_metadata`` is client-writable and is NEVER read here: a token
+    carrying ``user_metadata.role = "super_admin"`` with no server-side
+    role claim is denied.
+    """
+    app_meta = claims.get("app_metadata")
+    if isinstance(app_meta, dict) and "role" in app_meta:
+        raw = app_meta.get("role")
+        try:
+            return Role(raw if isinstance(raw, str) else "")
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Unknown role in token (app_metadata.role)",
+            ) from exc
+    try:
+        return Role(str(claims.get("role", "")))
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unknown role in token") from exc
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
 ) -> CurrentUser:
@@ -159,10 +195,7 @@ def get_current_user(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Missing bearer token")
 
     claims = decode_token(credentials.credentials)
-    try:
-        role = Role(claims.get("role", ""))
-    except ValueError as exc:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Unknown role in token") from exc
+    role = resolve_role(claims)
     return CurrentUser(
         user_id=str(claims.get("sub", "usr-unknown")),
         role=role,

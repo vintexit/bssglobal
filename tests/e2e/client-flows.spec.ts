@@ -61,7 +61,12 @@ test.describe('client flows — country pages, flights booking, auth & account',
 
   test('destination dropdown and Check Visa open the full country page', async ({ page }) => {
     await page.goto('/');
+    // Selecting is a controlled-state change (never auto-navigates):
+    // the value must stick for automation + users, then Check Visa navigates.
     await page.getByTestId('destination-select').selectOption('FR');
+    await expect(page.getByTestId('destination-select')).toHaveValue('FR');
+    await expect(page).toHaveURL('/');
+    await page.getByTestId('check-visa-btn').click();
     await expect(page).toHaveURL(/\/visa\/france$/);
     await expect(page.getByTestId('country-visa-page')).toBeVisible();
 
