@@ -38,21 +38,32 @@ export interface StaffUser {
   provider: 'supabase';
 }
 
+/**
+ * The signed-in staff session also carries the Supabase access token, because
+ * the orchestrator authorises staff calls by that token. Without it the panel
+ * only sends the public anon key and every protected endpoint answers 403.
+ */
+interface StaffSessionRecord extends StaffUser {
+  accessToken?: string;
+  refreshToken?: string;
+  expiresAt?: number;
+}
+
 const STAFF_ROLES: readonly StaffRole[] = ['super_admin', 'senior_manager', 'work_permit_b2b', 'visa_consultant'];
 
-let session: StaffUser | null = readSession();
+let session: StaffSessionRecord | null = readSession();
 const listeners = new Set<() => void>();
 
-function readSession(): StaffUser | null {
+function readSession(): StaffSessionRecord | null {
   try {
     const raw = window.localStorage.getItem(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as StaffUser) : null;
+    return raw ? (JSON.parse(raw) as StaffSessionRecord) : null;
   } catch {
     return null;
   }
 }
 
-function setSession(user: StaffUser | null): void {
+function setSession(user: StaffSessionRecord | null): void {
   session = user;
   try {
     if (user) window.localStorage.setItem(SESSION_KEY, JSON.stringify(user));
@@ -129,6 +140,9 @@ export async function signInStaff(email: string, password: string): Promise<Staf
       return { ok: false, error: body.error_description ?? body.message ?? body.msg ?? 'Sign-in failed — check your credentials.' };
     }
     const json = (await res.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
       user?: {
         id: string;
         email?: string;
@@ -151,6 +165,9 @@ export async function signInStaff(email: string, password: string): Promise<Staf
       fullName,
       role,
       provider: 'supabase',
+      accessToken: json.access_token,
+      refreshToken: json.refresh_token,
+      expiresAt: json.expires_in ? Date.now() + json.expires_in * 1000 : undefined,
     });
     return { ok: true };
   } catch {
@@ -173,4 +190,51 @@ export function staffGateActive(
   user: StaffUser | null,
 ): boolean {
   return !demoMode && !(user && roleAllowedOnPortal(user.role, portal));
+}
+
+
+/** Refresh the Supabase access token before it expires. */
+async function refreshStaffSession(): Promise<string | null> {
+  const current = readSession();
+  if (!current?.refreshToken) return null;
+  const supabaseUrl = (env().VITE_SUPABASE_URL ?? '').replace(/\/+$/, '');
+  const anonKey = env().VITE_SUPABASE_ANON_KEY ?? '';
+  if (!supabaseUrl || !anonKey) return null;
+  try {
+    const res = await fetch(`${supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: anonKey },
+      body: JSON.stringify({ refresh_token: current.refreshToken }),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      access_token?: string;
+      refresh_token?: string;
+      expires_in?: number;
+    };
+    if (!json.access_token) return null;
+    setSession({
+      ...current,
+      accessToken: json.access_token,
+      refreshToken: json.refresh_token ?? current.refreshToken,
+      expiresAt: json.expires_in ? Date.now() + json.expires_in * 1000 : undefined,
+    });
+    return json.access_token;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The bearer token the orchestrator should receive for staff calls.
+ * Returns null when nobody is signed in, so callers can fall back.
+ */
+export async function getStaffAccessToken(): Promise<string | null> {
+  const current = readSession();
+  if (!current) return null;
+  const expiringSoon = current.expiresAt ? current.expiresAt - Date.now() < 60_000 : false;
+  if (!current.accessToken || expiringSoon) {
+    return (await refreshStaffSession()) ?? current.accessToken ?? null;
+  }
+  return current.accessToken;
 }
