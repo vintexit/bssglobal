@@ -26,10 +26,13 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-only-change-me"
     jwt_algorithm: str = "HS256"
     # Non-production convenience: unauthenticated requests fall back to
-    # this role so the frontend can wire live mode without a login UI.
-    # In production anonymous access is rejected outright.
+    # this role so guest client flows (place order, book office slot) can
+    # wire live mode without a login UI. The fallback is the least-
+    # privileged role on purpose — staff/admin endpoints stay 403 for
+    # anonymous callers. In production anonymous access is rejected
+    # outright (environment="production").
     allow_anonymous: bool = True
-    demo_default_role: str = "super_admin"
+    demo_default_role: str = "client"
 
     # ── Supabase (persistence + realtime) ───────────────────────
     supabase_url: str = ""
