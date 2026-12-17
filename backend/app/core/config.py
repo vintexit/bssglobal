@@ -66,6 +66,9 @@ class Settings(BaseSettings):
     groq_tts_model: str = "canopylabs/orpheus-v1-english"
     groq_tts_voice: str = "troy"
 
+    # Public origin Render serves, used to build TwiML + wss:// URLs for Twilio.
+    public_base_url: str = "https://bssglobal.onrender.com"
+
     # ── Travel, B2B & insurance ─────────────────────────────────
     amadeus_client_id: str = ""
     amadeus_client_secret: str = ""
