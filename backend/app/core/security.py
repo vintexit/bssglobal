@@ -15,9 +15,11 @@ consulted for authorization.
 
 from __future__ import annotations
 
+import time
 from enum import Enum
 from typing import Callable
 
+import httpx
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from jose import JWTError, jwt
@@ -142,12 +144,81 @@ def create_access_token(
     return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
 
 
+_JWKS_TTL_SECONDS = 3600.0
+_JWKS_CACHE: dict[str, tuple[float, dict]] = {}
+
+
+def _supabase_jwks(supabase_url: str) -> dict:
+    """Fetch (and cache) the project's public signing keys.
+
+    Supabase Auth signs sessions with asymmetric keys and publishes them at
+    ``/auth/v1/.well-known/jwks.json``. The shared HS256 secret never matches
+    those tokens, so they must be verified against the published keys.
+    """
+    base = supabase_url.rstrip("/")
+    cached = _JWKS_CACHE.get(base)
+    if cached and (time.monotonic() - cached[0]) < _JWKS_TTL_SECONDS:
+        return cached[1]
+    url = f"{base}/auth/v1/.well-known/jwks.json"
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            res = client.get(url)
+            res.raise_for_status()
+            jwks = res.json()
+    except Exception as exc:  # network, timeout, bad payload
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Auth signing keys unavailable",
+        ) from exc
+    _JWKS_CACHE[base] = (time.monotonic(), jwks)
+    return jwks
+
+
 def decode_token(token: str) -> dict:
+    """Verify a bearer token from either issuer.
+
+    * locally minted tokens  -> HS256 with the server-only ``JWT_SECRET``
+    * Supabase Auth sessions -> ES256/RS256 verified against the project JWKS
+      (``aud`` = authenticated, ``iss`` = <project>/auth/v1)
+    """
     settings = get_settings()
     try:
-        return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
-    except JWTError as exc:  # expired, malformed, bad signature
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {exc}") from exc
+        header = jwt.get_unverified_header(token)
+    except JWTError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {exc}"
+        ) from exc
+
+    alg = str(header.get("alg") or "")
+
+    if alg == settings.jwt_algorithm:
+        try:
+            return jwt.decode(token, settings.jwt_secret, algorithms=[alg])
+        except JWTError as exc:  # expired, malformed, bad signature
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {exc}"
+            ) from exc
+
+    if alg in ("ES256", "RS256") and settings.supabase_url:
+        base = settings.supabase_url.rstrip("/")
+        jwks = _supabase_jwks(base)
+        try:
+            return jwt.decode(
+                token,
+                jwks,
+                algorithms=[alg],
+                audience=settings.supabase_jwt_audience,
+                issuer=f"{base}/auth/v1",
+            )
+        except JWTError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid token: {exc}"
+            ) from exc
+
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail=f"Invalid token: unsupported algorithm '{alg}'",
+    )
 
 
 def resolve_role(claims: dict) -> Role:
