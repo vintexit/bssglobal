@@ -37,6 +37,8 @@ class Settings(BaseSettings):
     # ── Supabase (persistence + realtime) ───────────────────────
     supabase_url: str = ""
     supabase_service_role_key: str = ""
+    # Supabase Auth audience for asymmetric (ES256/RS256) session tokens
+    supabase_jwt_audience: str = "authenticated"
 
     # ── Telephony & voice swarm ─────────────────────────────────
     twilio_account_sid: str = ""
