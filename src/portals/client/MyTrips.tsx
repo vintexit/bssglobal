@@ -7,8 +7,8 @@ import type { ApiGateway } from '@/services/apiGateway';
 import { useEcosystem } from '@/services/useEcosystem';
 import { Badge, Card, SectionTitle } from '@/shell/ui';
 import type { Application } from '@/types/ecosystem';
+import { useMoney } from '@/services/currency';
 
-const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
 const STATUS_LABELS: Record<Application['status'], string> = {
   docs_pending: 'Docs Pending',
@@ -58,6 +58,7 @@ function MilestoneTracker({ application }: { application: Application }) {
 }
 
 export function MyTrips({ gateway }: { gateway: ApiGateway }) {
+  const usd = useMoney();
   const state = useEcosystem(gateway);
   const applications = [...state.applications].reverse();
 

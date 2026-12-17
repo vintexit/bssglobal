@@ -10,8 +10,8 @@ import { computeComboQuote } from '@/services/feeMath';
 import { insuranceLabelFor, insuranceShortLabelFor } from '@/services/visaPolicy';
 import { Badge, Card, SectionTitle } from '@/shell/ui';
 import type { ComboDeal } from '@/types/ecosystem';
+import { useMoney } from '@/services/currency';
 
-const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
 const INCLUDES = [
   { icon: BadgeCheck, label: 'Visa processing' },
@@ -27,6 +27,7 @@ export function ComboDeals({
   gateway: ApiGateway;
   onBook: (combo: ComboDeal) => void;
 }) {
+  const usd = useMoney();
   return (
     <Card>
       <SectionTitle right={<Badge tone="coral">Save 8% bundle</Badge>}>

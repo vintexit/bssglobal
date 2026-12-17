@@ -33,6 +33,7 @@ import type {
   FulfillmentAssetKind,
   VisaCategory,
 } from '@/types/ecosystem';
+import { useMoney } from '@/services/currency';
 
 export type WizardLaunch =
   | { mode: 'visa'; iso2: string; category: VisaCategory }
@@ -55,9 +56,6 @@ const DOC_CARDS: ReadonlyArray<{ kind: FulfillmentAssetKind; title: string; deta
   { kind: 'certified_translation', title: 'Certified Translation', detail: 'Sworn translations of your supporting documents.' },
 ];
 
-const usd = (n: number) =>
-  n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 });
-
 export function ApplicationWizard({
   gateway,
   launch,
@@ -72,6 +70,7 @@ export function ApplicationWizard({
   /** Saved client profile (authenticated account) — auto-fills the form. */
   prefill?: Partial<ApplicantProfile> | null;
 }) {
+  const usd = useMoney();
   const iso2 = launch.mode === 'combo' ? launch.combo.iso2 : launch.iso2;
   const category = launch.mode === 'combo' ? launch.combo.category : launch.category;
   const country = gateway.getCountry(iso2);

@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import hashlib
+import hmac
 import io
 import logging
 import os
@@ -285,6 +287,23 @@ def speak_mulaw(text: str) -> bytes:
 # ── TwiML + call placement ─────────────────────────────────────
 
 
+def twilio_signature_ok(url: str, form: dict, signature: str | None) -> bool:
+    """Validate X-Twilio-Signature so only Twilio can write call history.
+
+    Twilio signs HMAC-SHA1 over the URL followed by every POST field sorted by
+    name. With no auth token configured (local dev) we cannot verify, so the
+    caller decides whether to accept.
+    """
+    token = get_settings().twilio_auth_token
+    if not token:
+        return True
+    if not signature:
+        return False
+    payload = url + "".join(f"{key}{form[key]}" for key in sorted(form))
+    digest = hmac.new(token.encode(), payload.encode("utf-8"), hashlib.sha1).digest()
+    return hmac.compare_digest(base64.b64encode(digest).decode(), signature)
+
+
 def stream_twiml(agent_id: str, base_url: str) -> str:
     """TwiML that hands the call's audio to our WebSocket.
 
@@ -292,9 +311,13 @@ def stream_twiml(agent_id: str, base_url: str) -> str:
     caller hears one voice instead of a US-English robot followed by the agent.
     """
     ws = base_url.replace("https://", "wss://").replace("http://", "ws://").rstrip("/")
+    root = base_url.rstrip("/")
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         "<Response>\n"
+        "  <Start>"
+        f'<Recording recordingStatusCallback="{root}/voice-swarm/twilio/recording"/>'
+        "</Start>\n"
         f'  <Connect><Stream url="{ws}/voice-swarm/stream">'
         f'<Parameter name="agentId" value="{agent_id}"/></Stream></Connect>\n'
         "  <Hangup/>\n"
@@ -302,18 +325,32 @@ def stream_twiml(agent_id: str, base_url: str) -> str:
     )
 
 
-def place_call(to_number: str, agent_id: str, base_url: str) -> dict:
+def place_call(
+    to_number: str,
+    agent_id: str,
+    base_url: str,
+    purpose: str = "",
+    call_id: str | None = None,
+) -> dict:
     """Ring a verified number and bridge it to the agent."""
     s = get_settings()
     if not (s.twilio_account_sid and s.twilio_auth_token):
         return {"ok": False, "detail": "Twilio is not configured"}
     url = f"{TWILIO_API}/Accounts/{s.twilio_account_sid}/Calls.json"
+    root = base_url.rstrip("/")
     data = {
         "To": to_number,
         "From": s.twilio_phone_number or "",
-        "Url": f"{base_url.rstrip('/')}/voice-swarm/twiml?agentId={agent_id}",
+        "Url": f"{root}/voice-swarm/twiml?agentId={agent_id}",
         "MachineDetection": "Enable",
         "Timeout": 25,
+        # Keep the call history complete: every call is recorded, and Twilio
+        # reports the final status and the recording back to us.
+        "Record": "true",
+        "RecordingChannels": "dual",
+        "RecordingStatusCallback": f"{root}/voice-swarm/twilio/recording",
+        "StatusCallback": f"{root}/voice-swarm/twilio/status",
+        "StatusCallbackEvent": "initiated ringing answered completed",
     }
     try:
         res = httpx.post(

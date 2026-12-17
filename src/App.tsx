@@ -1,5 +1,10 @@
 import { AppShell } from '@/shell/AppShell';
+import { CurrencyProvider } from '@/services/currency';
 
 export default function App() {
-  return <AppShell />;
+  return (
+    <CurrencyProvider>
+      <AppShell />
+    </CurrencyProvider>
+  );
 }

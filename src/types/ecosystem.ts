@@ -231,7 +231,19 @@ export interface AiVoiceAgent {
 // 7. Voice Call Logs  →  `voice_call_logs`
 // ════════════════════════════════════════════════════════════
 
-export type CallStatus = 'ringing' | 'active' | 'on_hold' | 'transferring' | 'ended';
+export type CallStatus =
+  | 'queued'
+  | 'ringing'
+  | 'in-progress'
+  | 'active'
+  | 'on_hold'
+  | 'transferring'
+  | 'completed'
+  | 'ended'
+  | 'busy'
+  | 'failed'
+  | 'no-answer'
+  | 'canceled';
 
 export interface TranscriptLine {
   speaker: 'ai' | 'customer' | 'staff';
@@ -243,6 +255,7 @@ export interface TranscriptLine {
 export interface VoiceCallLog {
   id: string;
   agentId: string;
+  agentName?: string;
   callerName: string;
   callerPhone: string;
   topic: string;
@@ -251,6 +264,15 @@ export interface VoiceCallLog {
   durationSeconds: number;
   latencyMs: number;
   transcript: TranscriptLine[];
+  /** Call history: who rang whom, why, how it ended and where the audio is. */
+  direction?: 'inbound' | 'outbound';
+  purpose?: string;
+  outcome?: string;
+  endedAt?: IsoTimestamp;
+  fromNumber?: string;
+  toNumber?: string;
+  recordingUrl?: string;
+  recordingDurationSeconds?: number;
 }
 
 // ════════════════════════════════════════════════════════════

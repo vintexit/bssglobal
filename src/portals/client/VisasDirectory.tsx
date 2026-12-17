@@ -24,6 +24,8 @@ import {
   validityLabel,
   visaByDate,
 } from '@/data/destinationArt';
+import { useMoney } from '@/services/currency';
+import { CurrencyPicker } from '@/shell/CurrencyPicker';
 
 /** Cards shown before "Load More" keeps the page scannable at any width. */
 const PAGE_SIZE = 12;
@@ -45,7 +47,6 @@ const CATEGORY_LABELS: Record<VisaCategory, string> = {
   work_employment: 'Work & Employment',
 };
 
-const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
 /** Common search aliases so "UAE", "UK", "USA"… find their countries. */
 const SEARCH_ALIASES: Record<string, readonly string[]> = {
@@ -72,6 +73,7 @@ export function VisasDirectory({
   onApply: (iso2: string, category: VisaCategory) => void;
   onNavigateVisa: (slug: string) => void;
 }) {
+  const usd = useMoney();
   const state = useEcosystem(gateway);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<VisaCategory | 'all'>('all');
@@ -156,7 +158,14 @@ export function VisasDirectory({
   return (
     <>
       <Card>
-        <SectionTitle right={<Badge tone="blue">{state.countries.length} destinations</Badge>}>
+        <SectionTitle
+          right={
+            <div className="flex items-center gap-1.5">
+              <CurrencyPicker />
+              <Badge tone="blue">{state.countries.length} destinations</Badge>
+            </div>
+          }
+        >
           Where to next?
         </SectionTitle>
         <div className="grid grid-cols-2 gap-2">

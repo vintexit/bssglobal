@@ -14,8 +14,8 @@ import { FIXTURE_FLIGHTS, FIXTURE_HOTELS } from '@/data/fixtures';
 import type { FlightOffer, HotelOffer } from '@/types/ecosystem';
 import { openAuthModal, useClientAuth } from '@/services/clientAuth';
 import { Badge, Card, Modal, SectionTitle } from '@/shell/ui';
+import { useMoney } from '@/services/currency';
 
-const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
 const ORIGINS = [
   { code: 'DAC', label: 'Dhaka (DAC)' },
@@ -35,6 +35,7 @@ const DESTINATIONS = [
 ];
 
 export function TravelHub({ showToast }: { showToast: (message: string) => void }) {
+  const usd = useMoney();
   const [origin, setOrigin] = useState('DAC');
   const [destination, setDestination] = useState('ALL');
   const [cabin, setCabin] = useState<'All' | 'Economy' | 'Premium Economy' | 'Business'>('All');

@@ -34,6 +34,19 @@ function departmentFor(call: VoiceCallLog): { key: string; label: string } {
 const mmss = (seconds: number) =>
   `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
 
+const callWhen = (iso: string) => {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('en-GB', {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+const who = (call: VoiceCallLog) => call.callerName || call.callerPhone || 'Unknown caller';
+
 export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme }) {
   const state = useEcosystem(gateway);
   const skin = glassSkin(theme);
@@ -44,6 +57,11 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
   const [notice, setNotice] = useState<string | null>(null);
 
   const selected = state.callLogs.find((c) => c.id === selectedId) ?? null;
+
+  // Finished calls, newest first. Anything still ringing stays in Active.
+  const history = state.callLogs
+    .filter((c) => c.status === 'completed' || c.status === 'failed' || c.status === 'no-answer')
+    .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1));
 
   useEffect(() => {
     if (!notice) return;
@@ -120,6 +138,71 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
               </button>
             );
           })}
+        </div>
+      </section>
+
+      {/* Call history — every call, who dialled, why, how long, how it ended */}
+      <section data-testid="call-history" className={`p-4 ${skin.card}`}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className={`text-[11px] font-bold uppercase tracking-wide ${skin.muted}`}>
+            Call History
+          </h2>
+          <span className={`text-[9px] font-bold ${skin.muted}`}>{history.length} records</span>
+        </div>
+        {history.length === 0 && (
+          <p className={`mt-2 text-[11px] ${skin.muted}`}>No finished calls yet.</p>
+        )}
+        <div className="mt-2 space-y-2">
+          {history.map((call) => (
+            <div key={call.id} data-testid="call-history-row" className={`px-3 py-2.5 ${skin.panel}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className={`flex items-center gap-1.5 text-[12px] font-bold ${skin.heading}`}>
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase ${
+                        call.direction === 'inbound' ? skin.chipGreen : skin.chipBlue
+                      }`}
+                    >
+                      {call.direction === 'inbound' ? 'Inbound' : 'Outbound'}
+                    </span>
+                    <span className="truncate">{who(call)}</span>
+                  </div>
+                  <div className={`mt-0.5 truncate text-[10px] font-semibold ${skin.muted}`}>
+                    {call.purpose || call.topic} · agent {call.agentName || call.agentId}
+                  </div>
+                </div>
+                <div className="shrink-0 text-right">
+                  <div className={`text-[10px] font-bold tabular-nums ${skin.body}`}>
+                    {mmss(call.durationSeconds)}
+                  </div>
+                  <div className={`text-[9px] font-semibold ${skin.muted}`}>{callWhen(call.startedAt)}</div>
+                </div>
+              </div>
+
+              {call.outcome && (
+                <p className={`mt-1 line-clamp-2 text-[10px] leading-snug ${skin.body}`}>
+                  Result: {call.outcome}
+                </p>
+              )}
+
+              <div className="mt-1.5 flex items-center gap-2">
+                <span className={`rounded-full px-2 py-0.5 text-[8.5px] font-bold ${skin.chipGreen}`}>
+                  {call.status}
+                </span>
+                {call.recordingUrl ? (
+                  <audio
+                    controls
+                    preload="none"
+                    src={call.recordingUrl}
+                    data-testid="call-recording"
+                    className="h-7 w-full max-w-[220px]"
+                  />
+                ) : (
+                  <span className={`text-[9px] font-semibold ${skin.muted}`}>Recording pending</span>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
