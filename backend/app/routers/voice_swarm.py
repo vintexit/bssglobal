@@ -260,12 +260,24 @@ async def transcribe_turn(
 
 @router.post("/speak")
 def speak(payload: SpeakRequest, user: CurrentUser = Depends(get_current_user)) -> Response:
-    """Text to speech. 503 means the client should use its own voice."""
+    """Text to speech.
+
+    Orpheus is tried first. Until its terms are accepted in the Groq console it
+    refuses, so the same edge-tts voice the phone line uses is served instead —
+    that keeps the browser concierge speaking rather than returning 503.
+    """
     audio = voice_llm.synthesize(payload.text)
-    if audio is None:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="Neural voice unavailable",
-        )
-    data, mime = audio
-    return Response(content=data, media_type=mime)
+    if audio is not None:
+        data, mime = audio
+        return Response(content=data, media_type=mime)
+
+    from app.services import telephony
+
+    mp3 = telephony.speak_mp3(payload.text)
+    if mp3:
+        return Response(content=mp3, media_type="audio/mpeg")
+
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Neural voice unavailable",
+    )
