@@ -9,7 +9,12 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.core.security import CurrentUser, get_current_user
+from app.core.security import (
+    CurrentUser,
+    Permission,
+    get_current_user,
+    require_permission,
+)
 from app.models.schemas import (
     ApprovalScoreRequest,
     EmbassyPackRequest,
@@ -32,7 +37,9 @@ ALLOWED_KINDS = ("passport", "photo", "bank_statement", "nid", "refusal_letter")
 
 
 @router.get("")
-def list_documents(user: CurrentUser = Depends(get_current_user)) -> list[dict]:
+def list_documents(
+    user: CurrentUser = Depends(require_permission(Permission.manage_files)),
+) -> list[dict]:
     return get_store().list_agency("vault_documents")
 
 
