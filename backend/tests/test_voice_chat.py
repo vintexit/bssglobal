@@ -125,3 +125,74 @@ def test_twiml_hands_the_call_to_the_stream(client):
     assert 'value="agt-sara"' in body
     assert "<Say" not in body  # no robot preamble before the agent speaks
     assert "<Hangup/>" in body  # no 60 s of dead air after the stream
+
+
+def _signed(client, path: str, data: dict):
+    """POST like Twilio does: signed with the auth token over the exact URL."""
+    import base64
+    import hashlib
+    import hmac
+
+    from app.core.config import get_settings
+
+    url = f"http://testserver{path}"
+    token = get_settings().twilio_auth_token or ""
+    payload = url + "".join(f"{key}{data[key]}" for key in sorted(data))
+    sig = base64.b64encode(
+        hmac.new(token.encode(), payload.encode("utf-8"), hashlib.sha1).digest()
+    ).decode()
+    return client.post(path, data=data, headers={"X-Twilio-Signature": sig})
+
+
+def test_twilio_status_and_recording_build_call_history(client):
+    """Twilio's callbacks must leave a complete history row: who, when, how
+    long, how it ended and where the recording is."""
+    sid = "CAhistory0001"
+
+    _signed(
+        client,
+        "/voice-swarm/twilio/status",
+        data={
+            "CallSid": sid,
+            "CallStatus": "completed",
+            "CallDuration": "42",
+            "From": "+8801932401990",
+            "To": "+14782803587",
+            "Direction": "inbound",
+        },
+    )
+    _signed(
+        client,
+        "/voice-swarm/twilio/recording",
+        data={
+            "CallSid": sid,
+            "RecordingUrl": "https://api.twilio.com/2010-04-01/Accounts/x/Recordings/RE1",
+            "RecordingDuration": "41",
+        },
+    )
+
+    from app.services.store import get_store
+
+    call = get_store().get_call(sid)
+    assert call is not None
+    assert call["status"] == "completed"
+    assert call["durationSeconds"] == 42
+    assert call["direction"] == "inbound"
+    assert call["endedAt"]
+    assert call["recordingUrl"].endswith(".mp3")
+    assert call["recordingDurationSeconds"] == 41
+
+
+def test_twilio_callbacks_reject_unsigned_writes(client, monkeypatch):
+    """Without a valid signature the history endpoints are not writable."""
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    monkeypatch.setattr(settings, "twilio_auth_token", "secret-token", raising=False)
+
+    res = client.post(
+        "/voice-swarm/twilio/status",
+        data={"CallSid": "CAforged", "CallStatus": "completed"},
+    )
+
+    assert res.status_code == 403

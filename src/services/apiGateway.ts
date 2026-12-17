@@ -87,7 +87,7 @@ import type {
 // in sync. Server-only secrets never appear here — see .env.example.
 
 const ENV = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
-const API_BASE_URL = (ENV.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+export const API_BASE_URL = (ENV.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
 const SUPABASE_URL = (ENV.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = ENV.VITE_SUPABASE_ANON_KEY ?? '';
 const LIVE_API_TOKEN = ENV.VITE_API_TOKEN ?? '';

@@ -19,6 +19,7 @@ from app.routers import (
     documents,
     evisa_bot,
     files,
+    fx,
     handoffs,
     inbox,
     telephony,
@@ -59,6 +60,7 @@ def create_app() -> FastAPI:
     app.include_router(files.router)
     app.include_router(inbox.router)
     app.include_router(telephony.router)
+    app.include_router(fx.router)
 
     @app.get("/health", response_model=HealthResponse, tags=["meta"])
     def health() -> dict:

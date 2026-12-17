@@ -39,8 +39,8 @@ import {
   validityLabel,
   visaByDate,
 } from '@/data/destinationArt';
+import { useMoney } from '@/services/currency';
 
-const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
 export function formatProcessing(hours: number): string {
   if (hours <= 24) return `${hours} hours`;
@@ -72,6 +72,7 @@ export function CountryVisaPage({
   onApply: (iso2: string, category: VisaCategory) => void;
   onBack: () => void;
 }) {
+  const usd = useMoney();
   const country: Country = gateway.getCountry(iso2);
   // Passport-specific reality: BD/IN/PK/NP citizens get embassy/VFS sticker
   // rules for Schengen/UK/US-style destinations — never e-Visa/ETA.
@@ -136,7 +137,7 @@ export function CountryVisaPage({
         a: `${approvalLabel(r.approvalRate)} on applications prepared by our visa team. We pre-verify every file before submission.`,
       },
     ];
-  }, [country.name, heroRule, citizenOf]);
+  }, [country.name, heroRule, citizenOf, usd]);
 
   return (
     <div data-testid="country-visa-page" className="space-y-3.5">
