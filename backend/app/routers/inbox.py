@@ -8,7 +8,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.core.security import Role, CurrentUser, get_current_user
+from app.core.security import (
+    CurrentUser,
+    Permission,
+    Role,
+    get_current_user,
+    require_permission,
+)
 from app.services.agency_engines import screen_document
 from app.services.agency_ops import append_audit, mask_record_phone, new_id
 from app.services.events import broadcast
@@ -18,7 +24,9 @@ router = APIRouter(prefix="/inbox", tags=["inbox"])
 
 
 @router.get("/threads")
-def list_threads(user: CurrentUser = Depends(get_current_user)) -> list[dict]:
+def list_threads(
+    user: CurrentUser = Depends(require_permission(Permission.view_department_handoffs)),
+) -> list[dict]:
     is_super = user.role == Role.super_admin
     return [mask_record_phone(row, is_super) for row in get_store().list_agency("inbox_threads")]
 

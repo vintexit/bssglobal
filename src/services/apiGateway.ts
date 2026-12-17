@@ -123,7 +123,14 @@ async function liveFetchJson<T>(path: string, init?: RequestInit): Promise<T | n
     if (LIVE_API_TOKEN) headers.Authorization = `Bearer ${LIVE_API_TOKEN}`;
     const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
     if (!res.ok) {
-      reportApiError(`Live API ${res.status} on ${init?.method ?? 'GET'} ${path}`);
+      // 401/403 are expected for endpoints the current role may not use; the
+      // caller gates those by permission, so log for diagnostics instead of
+      // raising a user-facing "Live API error" banner on the public site.
+      if (res.status === 401 || res.status === 403) {
+        console.warn('[BSS live API]', `suppressed ${res.status} on ${path}`);
+      } else {
+        reportApiError(`Live API ${res.status} on ${init?.method ?? 'GET'} ${path}`);
+      }
       return null;
     }
     return (await res.json()) as T;
@@ -800,18 +807,33 @@ export class ApiGateway {
    * Pull server-authoritative collections into the local projection.
    * No-op in demo mode. Runs automatically at startup when live.
    */
+  /** Permission check that never throws during bootstrap hydration. */
+  private canHydrate(action: Permission): boolean {
+    try {
+      return this.can(action);
+    } catch {
+      return false;
+    }
+  }
+
   async refreshFromServer(): Promise<void> {
     if (!isLiveApiMode) return;
+    // Staff-only collections are fetched only for roles that may read them.
+    // Without this a public/anonymous visitor triggered 403s on admin routes.
+    const maySeeHandoffs = this.canHydrate('view_department_handoffs');
+    const mayListenLive = this.canHydrate('listen_live');
+    const maySeeFinancials = this.canHydrate('view_financials');
+    const skip = <T,>(): Promise<T | null> => Promise.resolve(null);
     const [applications, tickets, agents, calls, consultations, revToday, revWeek, revMonth] =
       await Promise.all([
         liveFetchJson<Application[]>('/applications/orders'),
-        liveFetchJson<HandoffTicket[]>('/handoffs'),
+        maySeeHandoffs ? liveFetchJson<HandoffTicket[]>('/handoffs') : skip<HandoffTicket[]>(),
         liveFetchJson<AiVoiceAgent[]>('/voice-swarm/agents'),
-        liveFetchJson<VoiceCallLog[]>('/voice-swarm/calls'),
+        mayListenLive ? liveFetchJson<VoiceCallLog[]>('/voice-swarm/calls') : skip<VoiceCallLog[]>(),
         liveFetchJson<OfficeConsultation[]>('/applications/consultations'),
-        liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=today'),
-        liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=week'),
-        liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=month'),
+        maySeeFinancials ? liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=today') : skip<RevenueSnapshot>(),
+        maySeeFinancials ? liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=week') : skip<RevenueSnapshot>(),
+        maySeeFinancials ? liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=month') : skip<RevenueSnapshot>(),
       ]);
     const patch: Partial<EcosystemState> = {};
     if (applications) patch.applications = applications;

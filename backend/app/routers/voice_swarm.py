@@ -90,12 +90,16 @@ def sync_visa_laws(
 
 
 @router.get("/calls")
-def list_calls(user: CurrentUser = Depends(get_current_user)) -> list[dict]:
+def list_calls(
+    user: CurrentUser = Depends(require_permission(Permission.listen_live)),
+) -> list[dict]:
     return get_store().list_calls()
 
 
 @router.get("/calls/{call_id}")
-def get_call(call_id: str, user: CurrentUser = Depends(get_current_user)) -> dict:
+def get_call(
+    call_id: str, user: CurrentUser = Depends(require_permission(Permission.listen_live))
+) -> dict:
     return _get_call_or_404(call_id)
 
 

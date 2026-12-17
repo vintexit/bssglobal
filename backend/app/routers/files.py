@@ -22,7 +22,9 @@ VALID_STAGES = ("docs_uploaded", "fraud_screened", "form_filled", "filed", "deli
 
 
 @router.get("")
-def list_cases(user: CurrentUser = Depends(get_current_user)) -> list[dict]:
+def list_cases(
+    user: CurrentUser = Depends(require_permission(Permission.manage_files)),
+) -> list[dict]:
     is_super = user.role == Role.super_admin
     return [mask_record_phone(row, is_super) for row in get_store().list_agency("file_cases")]
 
