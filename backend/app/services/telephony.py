@@ -14,7 +14,6 @@ Twilio streams 8 kHz mono mu-law. Everything here converts to and from that.
 from __future__ import annotations
 
 import asyncio
-import audioop
 import base64
 import io
 import logging
@@ -38,7 +37,7 @@ FRAME_BYTES = 160  # 20 ms of 8 kHz mu-law — one Twilio media frame
 
 def mulaw_to_wav(mulaw: bytes, rate: int = MULAW_RATE) -> bytes:
     """Twilio mu-law -> PCM wav, the shape Whisper wants."""
-    pcm = audioop.ulaw2lin(mulaw, 2)
+    pcm = _ulaw_to_pcm(mulaw)
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:
         w.setnchannels(1)
@@ -46,6 +45,63 @@ def mulaw_to_wav(mulaw: bytes, rate: int = MULAW_RATE) -> bytes:
         w.setframerate(rate)
         w.writeframes(pcm)
     return buf.getvalue()
+
+
+def _wav_to_mulaw(data: bytes) -> bytes | None:
+    """Decode a RIFF/WAV buffer to 8 kHz mono mu-law in pure Python.
+
+    Render runs a native Python image with no ffmpeg, so the neural TTS path
+    (Groq Orpheus, wav) must not depend on a system binary.
+    """
+    try:
+        with wave.open(io.BytesIO(data)) as wav:
+            channels = wav.getnchannels()
+            width = wav.getsampwidth()
+            rate = wav.getframerate()
+            raw = wav.readframes(wav.getnframes())
+    except Exception:
+        return None
+    if not raw or width not in (1, 2, 3, 4):
+        return None
+
+    # normalise to signed 16-bit samples
+    if width == 1:
+        samples = [(b - 128) << 8 for b in raw]
+    elif width == 2:
+        samples = [int.from_bytes(raw[i:i + 2], "little", signed=True) for i in range(0, len(raw) - 1, 2)]
+    elif width == 3:
+        samples = [
+            int.from_bytes(raw[i:i + 3] + (b"\xff" if raw[i + 2] & 0x80 else b"\x00"), "little", signed=True)
+            for i in range(0, len(raw) - 2, 3)
+        ]
+    else:
+        samples = [int.from_bytes(raw[i + 2:i + 4], "little", signed=True) for i in range(0, len(raw) - 3, 4)]
+
+    # down-mix to mono
+    if channels > 1:
+        mono = [
+            sum(samples[i:i + channels]) // channels
+            for i in range(0, len(samples) - channels + 1, channels)
+        ]
+    else:
+        mono = samples
+    if not mono:
+        return None
+
+    # resample to 8 kHz (linear interpolation)
+    if rate and rate != MULAW_RATE:
+        step = rate / MULAW_RATE
+        out = []
+        for i in range(int(len(mono) / step)):
+            pos = i * step
+            left = int(pos)
+            frac = pos - left
+            nxt = min(left + 1, len(mono) - 1)
+            out.append(int(mono[left] * (1 - frac) + mono[nxt] * frac))
+        mono = out
+
+    pcm = b"".join(max(-32768, min(32767, s)).to_bytes(2, "little", signed=True) for s in mono)
+    return _pcm_to_ulaw(pcm)
 
 
 def _ffmpeg_to_mulaw(data: bytes) -> bytes:
@@ -74,12 +130,59 @@ def frames(mulaw: bytes) -> list[str]:
     return out
 
 
+_ULAW_BIAS = 0x84
+
+
+def _ulaw_to_pcm(mulaw: bytes) -> bytes:
+    """Decode 8-bit mu-law to little-endian 16-bit PCM (no audioop)."""
+    out = bytearray(len(mulaw) * 2)
+    for i, byte in enumerate(mulaw):
+        u = ~byte & 0xFF
+        sign = u & 0x80
+        exponent = (u >> 4) & 0x07
+        mantissa = u & 0x0F
+        sample = ((mantissa << 3) + _ULAW_BIAS) << exponent
+        sample -= _ULAW_BIAS
+        if sign:
+            sample = -sample
+        out[i * 2] = sample & 0xFF
+        out[i * 2 + 1] = (sample >> 8) & 0xFF
+    return bytes(out)
+
+
+def _pcm_to_ulaw(pcm: bytes) -> bytes:
+    """Encode little-endian 16-bit PCM to mu-law (no audioop)."""
+    out = bytearray(len(pcm) // 2)
+    for i in range(len(out)):
+        sample = int.from_bytes(pcm[i * 2:i * 2 + 2], "little", signed=True)
+        sign = 0x80 if sample < 0 else 0x00
+        if sample < 0:
+            sample = -sample
+        sample = min(sample, 32635) + _ULAW_BIAS
+        exponent = 7
+        mask = 0x4000
+        while exponent > 0 and not (sample & mask):
+            exponent -= 1
+            mask >>= 1
+        mantissa = (sample >> (exponent + 3)) & 0x0F
+        out[i] = ~(sign | (exponent << 4) | mantissa) & 0xFF
+    return bytes(out)
+
+
 def rms(mulaw: bytes) -> int:
     """Rough loudness of a frame, for end-of-speech detection."""
     if not mulaw:
         return 0
     try:
-        return audioop.rms(audioop.ulaw2lin(mulaw, 2), 2)
+        pcm = _ulaw_to_pcm(mulaw)
+        total = 0
+        count = len(pcm) // 2
+        if not count:
+            return 0
+        for i in range(count):
+            sample = int.from_bytes(pcm[i * 2:i * 2 + 2], "little", signed=True)
+            total += sample * sample
+        return int((total / count) ** 0.5)
     except Exception:
         return 0
 
@@ -144,15 +247,20 @@ def speak_mulaw(text: str) -> bytes:
     """Speak text and return Twilio-ready mu-law. Empty bytes when no TTS."""
     if not text.strip():
         return b""
-    audio = _groq_tts(text)
-    if audio is None:
-        audio = _edge_tts(text)
+    audio = _groq_tts(text)  # Groq Orpheus -> wav, decodable without ffmpeg
+    if audio:
+        mulaw = _wav_to_mulaw(audio)
+        if mulaw:
+            return mulaw
+        log.warning("tts: wav decode failed, falling through to ffmpeg")
+
+    audio = _edge_tts(text)  # mp3 fallback
     if not audio:
         return b""
     try:
         return _ffmpeg_to_mulaw(audio)
     except Exception as exc:
-        log.warning("tts transcode failed: %s", exc)
+        log.warning("tts transcode failed (no ffmpeg on this host?): %s", exc)
         return b""
 
 
