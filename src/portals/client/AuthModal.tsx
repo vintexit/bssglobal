@@ -16,6 +16,8 @@ import {
   signUp,
   useClientAuth,
 } from '@/services/clientAuth';
+import { demoModeEnabled } from '@/services/productionFlags';
+import { openLegalModal } from '@/portals/client/SiteFooter';
 import { Modal } from '@/shell/ui';
 
 const NATIONALITIES = [...FIXTURE_COUNTRIES].sort((a, b) => a.name.localeCompare(b.name));
@@ -166,26 +168,41 @@ export function AuthModal() {
             Sign In
           </button>
 
-          <div className="flex items-center gap-2 py-1">
-            <span className="h-px flex-1 bg-[#0B2545]/10" />
-            <span className="text-[9px] font-bold uppercase tracking-wide text-[#0B2545]/40">or</span>
-            <span className="h-px flex-1 bg-[#0B2545]/10" />
-          </div>
+          {demoModeEnabled() && (
+            <>
+              <div className="flex items-center gap-2 py-1">
+                <span className="h-px flex-1 bg-[#0B2545]/10" />
+                <span className="text-[9px] font-bold uppercase tracking-wide text-[#0B2545]/40">or</span>
+                <span className="h-px flex-1 bg-[#0B2545]/10" />
+              </div>
 
-          <button
-            type="button"
-            data-testid="demo-login-btn"
-            onClick={() => demoLogin()}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full border border-[#006CE4]/30 bg-[#006CE4]/10 py-2.5 text-[12px] font-extrabold text-[#006CE4]"
-          >
-            <Sparkles size={14} strokeWidth={2.5} /> One-Click Demo Client Login
-          </button>
+              <button
+                type="button"
+                data-testid="demo-login-btn"
+                onClick={() => demoLogin()}
+                className="flex w-full items-center justify-center gap-1.5 rounded-full border border-[#006CE4]/30 bg-[#006CE4]/10 py-2.5 text-[12px] font-extrabold text-[#006CE4]"
+              >
+                <Sparkles size={14} strokeWidth={2.5} /> One-Click Demo Client Login
+              </button>
+            </>
+          )}
         </form>
       )}
 
       <p className="mt-3 text-center text-[9px] font-semibold leading-relaxed text-[#0B2545]/45">
-        By continuing you agree to the BSS Global concierge terms. Demo data is clearly labeled; your session stays on
-        this device unless Supabase Auth is connected.
+        By continuing you agree to the{' '}
+        <button
+          type="button"
+          data-testid="auth-terms-link"
+          onClick={() => openLegalModal('concierge')}
+          className="font-bold text-[#006CE4] underline underline-offset-2"
+        >
+          BSS Global concierge terms
+        </button>
+        .{' '}
+        {demoModeEnabled()
+          ? 'Demo data is clearly labeled; your session stays on this device unless Supabase Auth is connected.'
+          : 'Your session is managed securely on this device.'}
       </p>
     </Modal>
   );

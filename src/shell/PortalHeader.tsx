@@ -29,6 +29,8 @@ import type { LucideIcon } from 'lucide-react';
 import type { PortalId, StaffRole, Theme } from '@/types/ecosystem';
 import { PORTAL_PATHS } from '@/shell/routing';
 import { openAuthModal, signOut, useClientAuth } from '@/services/clientAuth';
+import { openConcierge } from '@/portals/client/SiteFooter';
+import { demoModeEnabled } from '@/services/productionFlags';
 
 const ROLE_LABELS: Record<StaffRole, string> = {
   super_admin: 'Super Admin',
@@ -149,7 +151,8 @@ export function PortalHeader({
             {dark ? <Sun size={16} strokeWidth={2.4} /> : <Moon size={16} strokeWidth={2.4} />}
           </button>
 
-          {/* Role switcher (RBAC) */}
+          {/* Role switcher (RBAC) — instant demo switching, demo mode only */}
+          {demoModeEnabled() && (
           <div className="relative shrink-0" ref={menuRootRef}>
             <button
               type="button"
@@ -194,14 +197,21 @@ export function PortalHeader({
               </div>
             )}
           </div>
+          )}
         </>
       ) : (
         /* Client site: clean, public-facing header — brand + account. */
         <div className="flex shrink-0 items-center gap-2">
-          <span className="hidden items-center gap-1 rounded-full border border-[#0B2545]/10 bg-white px-2.5 py-1 text-[10px] font-bold text-[#0B2545]/70 min-[380px]:flex">
+          <button
+            type="button"
+            data-testid="support-badge-btn"
+            aria-label="Open 24/7 support — chat with the concierge"
+            onClick={openConcierge}
+            className="hidden items-center gap-1 rounded-full border border-[#0B2545]/10 bg-white px-2.5 py-1 text-[10px] font-bold text-[#0B2545]/70 hover:bg-[#F4F7FB] min-[380px]:flex"
+          >
             <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
             24/7 Support
-          </span>
+          </button>
           {user ? (
             <div className="relative" ref={accountRootRef}>
               <button

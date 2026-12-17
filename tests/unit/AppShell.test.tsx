@@ -9,6 +9,9 @@ afterEach(cleanup);
 // jsdom keeps window.location across tests — reset to the client URL.
 beforeEach(() => {
   window.history.replaceState({}, '', '/');
+  // Demo mode ON for feature tests (role switcher + instant portal access);
+  // the production staff gate itself is asserted in tests/e2e/production-hardening.spec.ts.
+  window.sessionStorage.setItem('bssglobal.demo', '1');
 });
 
 /** Simulate a URL change (bookmarks, back/forward) via the popstate router. */

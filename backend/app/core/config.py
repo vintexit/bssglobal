@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     # ── Core ────────────────────────────────────────────────────
     app_name: str = "BSS Global Orchestrator"
     environment: Literal["development", "staging", "production"] = "development"
-    cors_origins: str = "*"
+    cors_origins: str = "https://bssglobal.vercel.app,http://localhost:5173,http://127.0.0.1:5173"
 
     # ── Auth (JWT issued by Supabase Auth or the local helper) ───
     jwt_secret: str = "dev-only-change-me"

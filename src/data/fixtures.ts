@@ -144,10 +144,14 @@ export const FIXTURE_ATTENDANCE_SUMMARY = {
 // 3. Countries / Visa Rules (50+ destinations)
 // ════════════════════════════════════════════════════════════
 
+/** Shared document vocabulary — the single source of truth for required-doc wording. */
+export const BANK_STATEMENT_MONTHS = 3;
+export const bankStatementDocLabel = (): string => `Bank Statement (last ${BANK_STATEMENT_MONTHS} months)`;
+
 const BASE_DOCS = [
   'Passport bio page (valid 6+ months)',
   'Recent passport-size photo (white background)',
-  'Bank statement (last 3 months)',
+  bankStatementDocLabel(),
   'Confirmed travel itinerary',
 ];
 const BUSINESS_DOCS = [...BASE_DOCS, 'Invitation letter from host company', 'Company registration / trade license'];
@@ -599,17 +603,17 @@ export const FIXTURE_FLIGHTS: readonly FlightOffer[] = [
 ];
 
 export const FIXTURE_HOTELS: readonly HotelOffer[] = [
-  { id: 'htl-001', name: 'Rove Downtown', city: 'Dubai', toIso2: 'AE', rating: 4.6, reviewCount: 2841, pricePerNightUsd: 82, tags: ['Burj view', 'Free cancellation'] },
-  { id: 'htl-002', name: 'Hyatt Regency Doha', city: 'Doha', toIso2: 'QA', rating: 4.7, reviewCount: 1923, pricePerNightUsd: 118, tags: ['Corniche', 'Breakfast included'] },
-  { id: 'htl-003', name: 'Radisson Blu Şişli', city: 'Istanbul', toIso2: 'TR', rating: 4.5, reviewCount: 3120, pricePerNightUsd: 74, tags: ['City center', 'Spa'] },
-  { id: 'htl-004', name: 'Park Plaza Westminster', city: 'London', toIso2: 'GB', rating: 4.4, reviewCount: 5211, pricePerNightUsd: 164, tags: ['Near VFS', 'Family rooms'] },
-  { id: 'htl-005', name: 'Sheraton Imperial', city: 'Kuala Lumpur', toIso2: 'MY', rating: 4.5, reviewCount: 2670, pricePerNightUsd: 68, tags: ['Pool', 'Halal breakfast'] },
-  { id: 'htl-006', name: 'Grande Centre Point', city: 'Bangkok', toIso2: 'TH', rating: 4.7, reviewCount: 4402, pricePerNightUsd: 71, tags: ['Ratchathewi', 'Rooftop pool'] },
-  { id: 'htl-007', name: 'Swissôtel Al Maqam', city: 'Makkah', toIso2: 'SA', rating: 4.6, reviewCount: 1802, pricePerNightUsd: 96, tags: ['Haram shuttle', 'Family'] },
+  { id: 'htl-001', name: 'Rove Downtown', city: 'Dubai', toIso2: 'AE', rating: 4.6, reviewCount: 2841, pricePerNightUsd: 82, tags: ['Burj view', 'Free cancellation'], imageUrl: '/hotels/hotel-dubai.jpg' },
+  { id: 'htl-002', name: 'Hyatt Regency Doha', city: 'Doha', toIso2: 'QA', rating: 4.7, reviewCount: 1923, pricePerNightUsd: 118, tags: ['Corniche', 'Breakfast included'], imageUrl: '/hotels/hotel-doha.jpg' },
+  { id: 'htl-003', name: 'Radisson Blu Şişli', city: 'Istanbul', toIso2: 'TR', rating: 4.5, reviewCount: 3120, pricePerNightUsd: 74, tags: ['City center', 'Spa'], imageUrl: '/hotels/hotel-istanbul.jpg' },
+  { id: 'htl-004', name: 'Park Plaza Westminster', city: 'London', toIso2: 'GB', rating: 4.4, reviewCount: 5211, pricePerNightUsd: 164, tags: ['Near VFS', 'Family rooms'], imageUrl: '/hotels/hotel-london.jpg' },
+  { id: 'htl-005', name: 'Sheraton Imperial', city: 'Kuala Lumpur', toIso2: 'MY', rating: 4.5, reviewCount: 2670, pricePerNightUsd: 68, tags: ['Pool', 'Halal breakfast'], imageUrl: '/hotels/hotel-kualalumpur.jpg' },
+  { id: 'htl-006', name: 'Grande Centre Point', city: 'Bangkok', toIso2: 'TH', rating: 4.7, reviewCount: 4402, pricePerNightUsd: 71, tags: ['Ratchathewi', 'Rooftop pool'], imageUrl: '/hotels/hotel-bangkok.jpg' },
+  { id: 'htl-007', name: 'Swissôtel Al Maqam', city: 'Makkah', toIso2: 'SA', rating: 4.6, reviewCount: 1802, pricePerNightUsd: 96, tags: ['Haram shuttle', 'Family'], imageUrl: '/hotels/hotel-makkah.jpg' },
 ];
 
 export const FIXTURE_COMBOS: readonly ComboDeal[] = [
-  { id: 'cmb-uae', iso2: 'AE', countryName: 'United Arab Emirates', flagEmoji: '🇦🇪', category: 'e_visa', airline: 'Emirates', hotelName: 'Rove Downtown', nights: 4, flightUsd: 412, promoBadge: 'Get Visa in 24h', highlight: 'Visa + Flight + Hotel + €30k Insurance' },
+  { id: 'cmb-uae', iso2: 'AE', countryName: 'United Arab Emirates', flagEmoji: '🇦🇪', category: 'e_visa', airline: 'Emirates', hotelName: 'Rove Downtown', nights: 4, flightUsd: 412, promoBadge: 'Get Visa in 24h', highlight: 'Visa + Flight + Hotel + Travel Insurance' },
   { id: 'cmb-th', iso2: 'TH', countryName: 'Thailand', flagEmoji: '🇹🇭', category: 'e_visa', airline: 'Thai Airways', hotelName: 'Grande Centre Point', nights: 5, flightUsd: 352, promoBadge: 'Instant e-Visa', highlight: 'Beach season special' },
   { id: 'cmb-my', iso2: 'MY', countryName: 'Malaysia', flagEmoji: '🇲🇾', category: 'eta', airline: 'Malaysia Airlines', hotelName: 'Sheraton Imperial', nights: 4, flightUsd: 388, promoBadge: 'Instant ETA', highlight: 'Family-friendly all-inclusive' },
   { id: 'cmb-gb', iso2: 'GB', countryName: 'United Kingdom', flagEmoji: '🇬🇧', category: 'tourist', airline: 'Biman Bangladesh', hotelName: 'Park Plaza Westminster', nights: 6, flightUsd: 824, promoBadge: '99%+ Approval', highlight: 'London + VFS-ready itinerary' },

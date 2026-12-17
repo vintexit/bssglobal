@@ -242,7 +242,7 @@ export function VaultDocsPanel({ gateway }: { gateway: ApiGateway }) {
         <div key={d.id} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2" data-testid={`vault-doc-${d.id}`}>
           <div className="grid h-9 w-8 shrink-0 place-items-center overflow-hidden rounded-md border border-white/12 bg-white/8 text-[8.5px] text-white/60">
             {d.previewDataUrl ? (
-              <img src={d.previewDataUrl} alt="" className="h-full w-full object-cover" />
+              <img src={d.previewDataUrl} alt={`Preview of ${d.fileName}`} className="h-full w-full object-cover" />
             ) : (
               <span>{d.fileName.toLowerCase().endsWith('.pdf') ? 'PDF' : 'IMG'}</span>
             )}

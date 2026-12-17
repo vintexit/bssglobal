@@ -13,12 +13,16 @@
  * session Light/Dark mode (toggled from the header).
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { apiGateway, type ApiGateway } from '@/services/apiGateway';
 import { useEcosystem } from '@/services/useEcosystem';
+import { demoModeEnabled } from '@/services/productionFlags';
+import { roleAllowedOnPortal, useStaffAuth } from '@/services/staffAuth';
+import StaffGate from '@/portals/staff/StaffGate';
 import { BottomNav } from '@/shell/BottomNav';
 import { GlassBackdrop } from '@/shell/GlassBackdrop';
 import { PortalHeader } from '@/shell/PortalHeader';
+import { Toast } from '@/shell/ui';
 import { onPortalPopState, parseLocation, pushPortalPath, pushVisaPath } from '@/shell/routing';
 import { AdminPortal } from '@/portals/admin/AdminPortal';
 import { ClientPortal } from '@/portals/client/ClientPortal';
@@ -29,6 +33,37 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
   const state = useEcosystem(gateway);
   const { activePortal, activeRole, activeTabByPortal, theme } = state.session;
   const [visaSlug, setVisaSlug] = useState<string | null>(() => parseLocation().visaSlug);
+  const { user: staffUser } = useStaffAuth();
+  const demoMode = demoModeEnabled();
+
+  // Production: internal portals sit behind the staff auth gate. Demo mode
+  // (?demo=true) keeps the instant switcher experience for previews/QA.
+  const gateActive = (portal: 'admin' | 'cockpit'): boolean =>
+    !demoMode && !(staffUser && roleAllowedOnPortal(staffUser.role, portal));
+
+  // Keep the active RBAC role aligned with the signed-in staff member.
+  useEffect(() => {
+    if (!demoMode && staffUser && staffUser.role !== activeRole) {
+      gateway.switchRole(staffUser.role);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [staffUser?.id, demoMode]);
+
+  // Live API failures surface loudly instead of silently faking success.
+  const [apiError, setApiError] = useState<string | null>(null);
+  useEffect(() => {
+    const onError = (event: Event) => {
+      const message = (event as CustomEvent<{ message: string }>).detail?.message;
+      if (message) setApiError(message);
+    };
+    window.addEventListener('bss:api-error', onError);
+    return () => window.removeEventListener('bss:api-error', onError);
+  }, []);
+  useEffect(() => {
+    if (!apiError) return;
+    const timer = setTimeout(() => setApiError(null), 7000);
+    return () => clearTimeout(timer);
+  }, [apiError]);
 
   // URL-driven views: / = Client, /admin = Admin, /cockpit = Cockpit,
   // /visa/:slug = dedicated Country Visa Page. Navigation is client-side
@@ -50,6 +85,7 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
     pushPortalPath(portal);
     setVisaSlug(null);
     gateway.switchPortal(portal);
+    resetScroll();
   };
 
   const onNavigateVisa = (slug: string | null) => {
@@ -60,13 +96,24 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
       pushPortalPath('client');
     }
     setVisaSlug(slug);
+    resetScroll();
   };
 
   const onSwitchRole = (role: StaffRole) => gateway.switchRole(role);
+  const scrollRef = useRef<HTMLElement | null>(null);
+  const resetScroll = () => {
+    // Tab switches always start at the top — no stuck scroll positions.
+    try {
+      scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+    } catch {
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    }
+  };
   const onSelectTab = (tab: string) => {
     // Leaving a country page for a tab always returns to the client root URL.
     if (visaSlug) onNavigateVisa(null);
     gateway.setActiveTab(activePortal, tab);
+    resetScroll();
   };
   const onToggleTheme = () => gateway.setTheme(theme === 'dark' ? 'light' : 'dark');
 
@@ -92,8 +139,9 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
 
       {/* Zone 2 — the single scrollable viewport */}
       <main
+        ref={scrollRef}
         data-testid="scroll-viewport"
-        className="relative z-10 flex-1 min-h-0 space-y-3.5 overflow-y-auto overflow-x-hidden px-3 pt-2 pb-[96px]"
+        className="relative z-10 flex-1 min-h-0 space-y-3.5 overflow-y-auto overflow-x-hidden px-3 pt-2 pb-[128px]"
       >
         {activePortal === 'client' && (
           <ClientPortal
@@ -103,15 +151,24 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
             onNavigateVisa={onNavigateVisa}
           />
         )}
-        {activePortal === 'admin' && (
-          <AdminPortal gateway={gateway} activeTab={activeTabByPortal.admin} theme={theme} />
-        )}
-        {activePortal === 'cockpit' && (
-          <CockpitPortal gateway={gateway} activeTab={activeTabByPortal.cockpit} theme={theme} />
-        )}
+        {activePortal === 'admin' &&
+          (gateActive('admin') ? (
+            <StaffGate portal="admin" gateway={gateway} />
+          ) : (
+            <AdminPortal gateway={gateway} activeTab={activeTabByPortal.admin} theme={theme} />
+          ))}
+        {activePortal === 'cockpit' &&
+          (gateActive('cockpit') ? (
+            <StaffGate portal="cockpit" gateway={gateway} />
+          ) : (
+            <CockpitPortal gateway={gateway} activeTab={activeTabByPortal.cockpit} theme={theme} />
+          ))}
       </main>
 
       {/* Zone 3 — floating bottom capsule with water-drop lens */}
+      {/* Live API failure toast — errors never pass silently */}
+      {apiError && <Toast message={`Live API error — ${apiError}`} tone="coral" />}
+
       <BottomNav
         portal={activePortal}
         activeTab={activeTabByPortal[activePortal]}

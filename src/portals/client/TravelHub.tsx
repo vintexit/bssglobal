@@ -11,9 +11,9 @@
 import { useMemo, useState } from 'react';
 import { Building2, Check, Plane, Search, Star, Timer, X } from 'lucide-react';
 import { FIXTURE_FLIGHTS, FIXTURE_HOTELS } from '@/data/fixtures';
-import type { FlightOffer } from '@/types/ecosystem';
+import type { FlightOffer, HotelOffer } from '@/types/ecosystem';
 import { openAuthModal, useClientAuth } from '@/services/clientAuth';
-import { Badge, Card, SectionTitle } from '@/shell/ui';
+import { Badge, Card, Modal, SectionTitle } from '@/shell/ui';
 
 const usd = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
@@ -42,6 +42,43 @@ export function TravelHub({ showToast }: { showToast: (message: string) => void 
   const [hotelCity, setHotelCity] = useState('ALL');
   const [selectedFlight, setSelectedFlight] = useState<FlightOffer | null>(null);
   const { user } = useClientAuth();
+
+  // ── Hotel reserve flow ─────────────────────────────────────
+  const isoPlusDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+  const [reserveHotel, setReserveHotel] = useState<HotelOffer | null>(null);
+  const [checkIn, setCheckIn] = useState(isoPlusDays(7));
+  const [checkOut, setCheckOut] = useState(isoPlusDays(11));
+  const [guests, setGuests] = useState(2);
+  const [rooms, setRooms] = useState(1);
+  const [reserveError, setReserveError] = useState<string | null>(null);
+  const [reservations, setReservations] = useState<
+    ReadonlyArray<{ hotel: HotelOffer; checkIn: string; checkOut: string; guests: number; rooms: number; totalUsd: number }>
+  >([]);
+
+  const reserveNights = (from: string, to: string): number => {
+    const ms = new Date(to).getTime() - new Date(from).getTime();
+    return Number.isFinite(ms) ? Math.max(1, Math.round(ms / 86_400_000)) : 1;
+  };
+  const reserveTotal = reserveHotel ? reserveNights(checkIn, checkOut) * reserveHotel.pricePerNightUsd * rooms : 0;
+
+  const confirmReserve = () => {
+    if (!reserveHotel) return;
+    if (new Date(checkOut).getTime() <= new Date(checkIn).getTime()) {
+      setReserveError('Check-out must be after check-in.');
+      return;
+    }
+    setReserveError(null);
+    if (!user) {
+      openAuthModal();
+      return;
+    }
+    setReservations((list) => [
+      ...list,
+      { hotel: reserveHotel, checkIn, checkOut, guests, rooms, totalUsd: reserveTotal },
+    ]);
+    showToast(`${reserveHotel.name} reserved — ${reserveNights(checkIn, checkOut)} night(s), $${reserveTotal.toLocaleString()}.`);
+    setReserveHotel(null);
+  };
 
   const flights = useMemo(
     () =>
@@ -156,6 +193,7 @@ export function TravelHub({ showToast }: { showToast: (message: string) => void 
               <button
                 type="button"
                 data-testid="booking-continue"
+                data-primary-cta="true"
                 onClick={() => {
                   if (!user) {
                     // Personal bookings require an account — prompt sign-in.
@@ -278,13 +316,18 @@ export function TravelHub({ showToast }: { showToast: (message: string) => void 
               data-testid="hotel-card"
               className="flex flex-col rounded-xl border border-[#0B2545]/10 bg-white p-2.5"
             >
-              <div className="flex h-16 items-center justify-center rounded-lg bg-gradient-to-br from-[#006CE4]/15 to-[#059669]/20 text-[10px] font-bold text-[#0B2545]/50">
-                {hotel.city}
-              </div>
+              <img
+                src={hotel.imageUrl}
+                alt={`${hotel.name}, ${hotel.city} — hotel exterior`}
+                loading="lazy"
+                width={280}
+                height={160}
+                className="h-24 w-full rounded-lg bg-[#E3EAF4] object-cover"
+              />
               <div className="mt-1.5 text-[11px] font-bold leading-tight text-[#0B2545]">{hotel.name}</div>
               <div className="mt-0.5 flex items-center gap-1 text-[9px] font-semibold text-[#0B2545]/60">
                 <Star size={9} className="fill-[#F97316] text-[#F97316]" />
-                {hotel.rating} ({hotel.reviewCount.toLocaleString()})
+                {hotel.rating} ({hotel.reviewCount.toLocaleString()}) · {hotel.city}
               </div>
               <div className="mt-1 flex flex-wrap gap-1">
                 {hotel.tags.map((tag) => (
@@ -300,7 +343,11 @@ export function TravelHub({ showToast }: { showToast: (message: string) => void 
                 </div>
                 <button
                   type="button"
-                  onClick={() => showToast(`${hotel.name} added to your accommodation plan.`)}
+                  data-testid={`hotel-reserve-${hotel.id}`}
+                  onClick={() => {
+                    setReserveError(null);
+                    setReserveHotel(hotel);
+                  }}
                   className="rounded-full border border-[#059669]/30 bg-[#059669]/10 px-2.5 py-1 text-[9px] font-bold text-[#059669]"
                 >
                   Reserve
@@ -309,7 +356,110 @@ export function TravelHub({ showToast }: { showToast: (message: string) => void 
             </div>
           ))}
         </div>
+
+        {/* Booking summary — reservations land here after checkout */}
+        {reservations.length > 0 && (
+          <div data-testid="hotel-booking-summary" className="mt-3 rounded-xl border border-[#006CE4]/25 bg-[#006CE4]/6 p-3">
+            <div className="text-[11px] font-bold text-[#0B2545]">Your hotel reservations</div>
+            {reservations.map((r, i) => (
+              <div key={`${r.hotel.id}-${i}`} className="mt-1.5 flex items-center justify-between text-[10px] font-semibold text-[#0B2545]/75">
+                <span>
+                  {r.hotel.name} · {r.checkIn} → {r.checkOut} · {r.guests} guest(s) · {r.rooms} room(s)
+                </span>
+                <span className="tabular-nums text-[#0B2545]">{usd(r.totalUsd)}</span>
+              </div>
+            ))}
+            <div className="mt-2 flex justify-between border-t border-[#0B2545]/10 pt-1.5 text-[12px] font-extrabold text-[#0B2545]">
+              <span>Total</span>
+              <span className="tabular-nums">{usd(reservations.reduce((sum, r) => sum + r.totalUsd, 0))}</span>
+            </div>
+          </div>
+        )}
       </Card>
+
+      {/* Reserve drawer — dates, guests, rooms, live total */}
+      {reserveHotel && (
+        <Modal title={`Reserve — ${reserveHotel.name}`} testId="reserve-drawer" onClose={() => setReserveHotel(null)}>
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block text-[10px] font-bold uppercase tracking-wide text-[#0B2545]/55">
+                Check-in
+                <input
+                  type="date"
+                  data-testid="reserve-checkin"
+                  value={checkIn}
+                  onChange={(e) => setCheckIn(e.target.value)}
+                  className="mt-1 h-11 w-full rounded-xl border border-[#0B2545]/12 bg-[#F4F7FB] px-2.5 text-[16px] font-semibold text-[#0B2545] outline-none"
+                />
+              </label>
+              <label className="block text-[10px] font-bold uppercase tracking-wide text-[#0B2545]/55">
+                Check-out
+                <input
+                  type="date"
+                  data-testid="reserve-checkout"
+                  value={checkOut}
+                  onChange={(e) => setCheckOut(e.target.value)}
+                  className="mt-1 h-11 w-full rounded-xl border border-[#0B2545]/12 bg-[#F4F7FB] px-2.5 text-[16px] font-semibold text-[#0B2545] outline-none"
+                />
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block text-[10px] font-bold uppercase tracking-wide text-[#0B2545]/55">
+                Guests
+                <input
+                  type="number"
+                  min={1}
+                  max={12}
+                  data-testid="reserve-guests"
+                  value={guests}
+                  onChange={(e) => setGuests(Math.max(1, Number(e.target.value) || 1))}
+                  className="mt-1 h-11 w-full rounded-xl border border-[#0B2545]/12 bg-[#F4F7FB] px-2.5 text-[16px] font-semibold text-[#0B2545] outline-none"
+                />
+              </label>
+              <label className="block text-[10px] font-bold uppercase tracking-wide text-[#0B2545]/55">
+                Rooms
+                <input
+                  type="number"
+                  min={1}
+                  max={6}
+                  data-testid="reserve-rooms"
+                  value={rooms}
+                  onChange={(e) => setRooms(Math.max(1, Number(e.target.value) || 1))}
+                  className="mt-1 h-11 w-full rounded-xl border border-[#0B2545]/12 bg-[#F4F7FB] px-2.5 text-[16px] font-semibold text-[#0B2545] outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="rounded-xl border border-[#0B2545]/10 bg-[#F4F7FB] px-3 py-2.5 text-[11px] font-semibold text-[#0B2545]/75">
+              <div className="flex justify-between">
+                <span>
+                  {usd(reserveHotel.pricePerNightUsd)} × {reserveNights(checkIn, checkOut)} night(s) × {rooms} room(s)
+                </span>
+                <span data-testid="reserve-total" className="tabular-nums text-[13px] font-extrabold text-[#0B2545]">
+                  {usd(reserveTotal)}
+                </span>
+              </div>
+              <p className="mt-1 text-[9.5px] font-semibold text-[#0B2545]/50">Free cancellation until 48h before check-in.</p>
+            </div>
+
+            {reserveError && (
+              <p role="alert" data-testid="reserve-error" className="rounded-lg border border-rose-300/60 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-600">
+                {reserveError}
+              </p>
+            )}
+
+            <button
+              type="button"
+              data-testid="reserve-confirm"
+              data-primary-cta="true"
+              onClick={confirmReserve}
+              className="w-full rounded-full bg-[#059669] py-3 text-[12px] font-bold text-white shadow-[0_8px_20px_rgba(5,150,105,0.3)]"
+            >
+              {user ? `Reserve for ${usd(reserveTotal)}` : 'Sign in to complete reservation'}
+            </button>
+          </div>
+        </Modal>
+      )}
     </>
   );
 }

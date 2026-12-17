@@ -8,6 +8,7 @@
  * labeled deterministic simulated-OCR name extraction (demo mode).
  */
 
+import { BANK_STATEMENT_MONTHS } from '@/data/fixtures';
 import type {
   ApprovalFactor,
   ApprovalScore,
@@ -30,7 +31,7 @@ export const VAULT_DOC_KINDS: readonly VaultDocKind[] = [
 export const VAULT_DOC_LABELS: Record<VaultDocKind, string> = {
   passport: 'Passport Bio Page',
   photo: 'Biometric Photo',
-  bank_statement: '6-Month Bank Statement',
+  bank_statement: `Bank Statement (last ${BANK_STATEMENT_MONTHS} months)`,
   nid: 'NID / Trade License',
   refusal_letter: 'Prior Refusal Letter (Optional)',
 };

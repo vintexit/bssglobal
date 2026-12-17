@@ -155,7 +155,7 @@ export default function DocumentVaultPanel({ gateway, applicantName, passportExp
                 <div className="flex items-start gap-2">
                   <div className="grid h-12 w-10 shrink-0 place-items-center overflow-hidden rounded-lg border border-white/12 bg-white/8 text-[9px] text-white/60">
                     {doc?.previewDataUrl ? (
-                      <img src={doc.previewDataUrl} alt="" className="h-full w-full object-cover" />
+                      <img src={doc.previewDataUrl} alt={`Preview of ${VAULT_DOC_LABELS[kind]}`} className="h-full w-full object-cover" />
                     ) : doc ? (
                       <span data-testid={`vault-preview-${kind}`}>PDF</span>
                     ) : (
@@ -163,8 +163,8 @@ export default function DocumentVaultPanel({ gateway, applicantName, passportExp
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[11.5px] font-semibold text-white">{VAULT_DOC_LABELS[kind]}</p>
-                    <p className="truncate text-[10px] text-white/55">
+                    <p className="text-[11.5px] font-semibold leading-snug text-white [overflow-wrap:anywhere]">{VAULT_DOC_LABELS[kind]}</p>
+                    <p className="mt-0.5 text-[10px] leading-snug text-white/55 [overflow-wrap:anywhere]">
                       {doc ? doc.fileName : required ? 'Required' : 'Optional (for refusals)'}
                     </p>
                     {screening && (

@@ -30,17 +30,19 @@ export const REGION_IMAGES: Record<string, string> = {
   CY: 'destinations/italy.jpg',
   HR: 'destinations/italy.jpg',
   SI: 'destinations/italy.jpg',
-  // Iberian/Balkan — Barcelona scene
+  // Iberian — Barcelona scene (Spain only)
   ES: 'destinations/spain.jpg',
-  PT: 'destinations/spain.jpg',
-  RO: 'destinations/spain.jpg',
-  BG: 'destinations/spain.jpg',
-  RS: 'destinations/spain.jpg',
-  BA: 'destinations/spain.jpg',
-  ME: 'destinations/spain.jpg',
-  MK: 'destinations/spain.jpg',
-  AL: 'destinations/spain.jpg',
-  MD: 'destinations/spain.jpg',
+  PT: 'destinations/portugal.jpg',
+  // Balkan peninsula — Adriatic/old-town sub-region scenes
+  RS: 'destinations/montenegro.jpg',
+  BA: 'destinations/montenegro.jpg',
+  MK: 'destinations/montenegro.jpg',
+  BG: 'destinations/montenegro.jpg',
+  ME: 'destinations/montenegro.jpg',
+  AL: 'destinations/albania.jpg',
+  // Carpathian/Eastern Europe
+  RO: 'destinations/germany.jpg',
+  MD: 'destinations/germany.jpg',
   // Northern Europe — canal scene
   NL: 'destinations/netherlands.jpg',
   SE: 'destinations/netherlands.jpg',

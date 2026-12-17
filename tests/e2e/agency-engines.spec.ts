@@ -24,7 +24,7 @@ const VIEWPORTS = [
 ];
 
 async function demoLogin(page: import('@playwright/test').Page) {
-  await page.goto('/');
+  await page.goto('/?demo=true');
   await page.getByTestId('auth-open-btn').click();
   await expect(page.getByTestId('auth-modal')).toBeVisible();
   await page.getByTestId('demo-login-btn').click();
@@ -98,7 +98,7 @@ for (const viewport of VIEWPORTS) {
     });
 
     test('eVisa bot console: launch → pause at payment → officer approve → PDF delivery', async ({ page }) => {
-      await page.goto('/cockpit');
+      await page.goto('/cockpit?demo=true');
       await page.getByTestId('nav-item-evisa').click();
       await expect(page.getByTestId('evisa-bot-tab')).toBeVisible();
 
@@ -118,7 +118,7 @@ test.describe('agency boards — B2B, files, masking, installments, inbox', () =
   test.use({ viewport: { width: 430, height: 932 } });
 
   test('admin B2B ledger + file lifecycle board + phone masking + TANIA reminders', async ({ page }) => {
-    await page.goto('/admin');
+    await page.goto('/admin?demo=true');
 
     // B2B employer ledger
     await page.getByTestId('nav-item-b2b').click();
@@ -156,7 +156,7 @@ test.describe('agency boards — B2B, files, masking, installments, inbox', () =
   });
 
   test('WhatsApp inbox drawer syncs attachments into the vault + screening', async ({ page }) => {
-    await page.goto('/cockpit');
+    await page.goto('/cockpit?demo=true');
     await page.getByTestId('cockpit-inbox-btn').click();
     await expect(page.getByTestId('inbox-drawer')).toBeVisible();
     await page.getByTestId('inbox-thread-thr-001').click();

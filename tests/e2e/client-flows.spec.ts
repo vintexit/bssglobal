@@ -31,10 +31,18 @@ test.describe('client flows — country pages, flights booking, auth & account',
       await expect(page.getByTestId('visa-docs-list')).toBeVisible();
       await expect(page.getByTestId('visa-faq')).toContainText(name);
 
-      // Interactive category tabs keep the page live
-      for (const tab of ['e_visa', 'tourist', 'business', 'work_employment']) {
-        await page.getByTestId(`visa-category-tab-${tab}`).click();
+      // Interactive category tabs keep the page live. Passport-aware accuracy:
+      // tabs only render for visa types the destination actually offers this passport.
+      const tabButtons = page.locator('[data-testid^="visa-category-tab-"]');
+      const tabCount = await tabButtons.count();
+      expect(tabCount).toBeGreaterThan(0);
+      for (let i = 0; i < tabCount; i += 1) {
+        await tabButtons.nth(i).click();
         await expect(page.getByTestId('country-visa-page')).toBeVisible();
+      }
+      // BD passports never see e-Visa/ETA for the Schengen/UK sticker-case list.
+      if (['france', 'united-kingdom', 'poland'].includes(slug)) {
+        await expect(page.getByTestId('visa-category-tab-e_visa')).toHaveCount(0);
       }
 
       // CTA launches the application wizard pre-filled for this country
@@ -104,7 +112,7 @@ test.describe('client flows — country pages, flights booking, auth & account',
   });
 
   test('sign up, sign in, demo login — account pill and gated personal tabs', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/?demo=true');
 
     // Guest gate: personal history prompts login, browsing stays free
     await page.getByTestId('nav-item-trips').click();

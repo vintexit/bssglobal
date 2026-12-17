@@ -85,7 +85,7 @@ function Scrim({ onClose, children, align }: { onClose: () => void; children: Re
       onClick={onClose}
       role="presentation"
     >
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[430px]">
+      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[430px] sm:max-w-[560px] lg:max-w-[680px]">
         {children}
       </div>
     </div>,

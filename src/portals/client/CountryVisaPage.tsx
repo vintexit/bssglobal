@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import type { ApiGateway } from '@/services/apiGateway';
 import { computeVisaQuote } from '@/services/feeMath';
+import { getCitizenOf, insuranceLabelFor, isStickerVisa, rulesForPassport, visaTypeLabel } from '@/services/visaPolicy';
 import type { Country, VisaCategory, VisaRule } from '@/types/ecosystem';
 import {
   approvalLabel,
@@ -46,14 +47,6 @@ export function formatProcessing(hours: number): string {
   const days = Math.round(hours / 24);
   return `${days} day${days === 1 ? '' : 's'}`;
 }
-
-const CATEGORY_LABELS: Record<VisaCategory, string> = {
-  e_visa: 'e-Visa',
-  eta: 'ETA',
-  tourist: 'Tourist',
-  business: 'Business',
-  work_employment: 'Work & Employment',
-};
 
 interface TabDef {
   key: string;
@@ -80,18 +73,23 @@ export function CountryVisaPage({
   onBack: () => void;
 }) {
   const country: Country = gateway.getCountry(iso2);
+  // Passport-specific reality: BD/IN/PK/NP citizens get embassy/VFS sticker
+  // rules for Schengen/UK/US-style destinations — never e-Visa/ETA.
+  const citizenOf = getCitizenOf();
+  const rules = rulesForPassport(country, citizenOf);
   const [activeTab, setActiveTab] = useState<string>(() => {
-    const first = TAB_DEFS.find((t) => t.match.some((c) => country.visaRules.some((r) => r.category === c)));
+    const first = TAB_DEFS.find((t) => t.match.some((c) => rules.some((r) => r.category === c)));
     return first?.key ?? TAB_DEFS[0]!.key;
   });
   const [bundle, setBundle] = useState(true);
 
   const tabRule = (tab: TabDef): VisaRule | undefined =>
-    tab.match.map((c) => country.visaRules.find((r) => r.category === c)).find(Boolean);
+    tab.match.map((c) => rules.find((r) => r.category === c)).find(Boolean);
 
-  const tab = TAB_DEFS.find((t) => t.key === activeTab) ?? TAB_DEFS[0]!;
+  const visibleTabs = TAB_DEFS.filter((t) => t.match.some((c) => rules.some((r) => r.category === c)));
+  const tab = TAB_DEFS.find((t) => t.key === activeTab && visibleTabs.includes(t)) ?? visibleTabs[0] ?? TAB_DEFS[0]!;
   const rule = tabRule(tab);
-  const fallbackRule = country.visaRules[0]!;
+  const fallbackRule = rules[0]!;
 
   const quote = useMemo(
     () =>
@@ -100,8 +98,9 @@ export function CountryVisaPage({
         zeroHassle: bundle,
         itineraryDays: 5,
         translatedDocCount: 2,
+        insuranceLabel: insuranceLabelFor(country.iso2),
       }),
-    [rule, fallbackRule, bundle],
+    [rule, fallbackRule, bundle, country.iso2],
   );
 
   const img = destinationImage(country.iso2);
@@ -128,14 +127,16 @@ export function CountryVisaPage({
       },
       {
         q: 'Do I need to visit an embassy?',
-        a: 'No. BSS Global handles the complete submission and collection on your behalf — that is the Zero-Hassle promise.',
+        a: isStickerVisa(country.iso2, citizenOf)
+          ? `Yes — ${country.name} requires an embassy/visa-centre appointment for your passport (biometrics). We prepare the complete file, book your slot and accompany the submission — you only attend the appointment.`
+          : 'No. BSS Global handles the complete submission and collection on your behalf — that is the Zero-Hassle promise.',
       },
       {
         q: 'What is the approval rate?',
         a: `${approvalLabel(r.approvalRate)} on applications prepared by our visa team. We pre-verify every file before submission.`,
       },
     ];
-  }, [country.name, heroRule]);
+  }, [country.name, heroRule, citizenOf]);
 
   return (
     <div data-testid="country-visa-page" className="space-y-3.5">
@@ -147,7 +148,7 @@ export function CountryVisaPage({
         <div className="relative h-[210px]">
           <img
             src={img}
-            alt=""
+            alt={`${country.name} — destination highlight`}
             className="absolute inset-0 h-full w-full object-cover"
             style={{ objectPosition: countryCrop(country.iso2) }}
             onError={(e) => {
@@ -190,10 +191,9 @@ export function CountryVisaPage({
         </div>
       </div>
 
-      {/* ── Interactive visa-category tabs ──────────────────── */}
+      {/* ── Interactive visa-category tabs (passport-filtered) ── */}
       <div data-testid="visa-category-tabs" className="flex gap-1.5 overflow-x-auto pb-0.5">
-        {TAB_DEFS.map((t) => {
-          const has = Boolean(tabRule(t));
+        {visibleTabs.map((t) => {
           const active = t.key === activeTab;
           return (
             <button
@@ -208,7 +208,6 @@ export function CountryVisaPage({
               }`}
             >
               {t.label}
-              {!has && <span className="ml-1 text-[8px] opacity-70">· inquire</span>}
             </button>
           );
         })}
@@ -218,7 +217,7 @@ export function CountryVisaPage({
       {rule ? (
         <div className="flex flex-wrap gap-1.5 px-0.5">
           <span className="rounded-full bg-[#006CE4]/10 px-2.5 py-1 text-[10px] font-bold text-[#006CE4]">
-            {CATEGORY_LABELS[rule.category]}
+            {visaTypeLabel(rule, citizenOf, country.iso2)}
           </span>
           <span className="rounded-full bg-[#F4F7FB] px-2.5 py-1 text-[10px] font-bold text-[#0B2545]/70">
             Valid {validityLabel(rule.validityDays)}
@@ -365,6 +364,7 @@ export function CountryVisaPage({
         <button
           type="button"
           data-testid="visa-apply-cta"
+          data-primary-cta="true"
           onClick={() => onApply(country.iso2, (rule ?? fallbackRule).category)}
           className="w-full rounded-full bg-[#006CE4] py-3 text-[13px] font-extrabold text-white shadow-[0_10px_26px_rgba(0,108,228,0.4)]"
         >

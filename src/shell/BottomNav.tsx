@@ -111,15 +111,30 @@ export function BottomNav({
   };
 
   // Rest the lens over the ACTIVE tab whenever the portal/tab changes.
+  // Double-rAF re-measure after layout settles + resize listener keep the
+  // pill perfectly centered — it can never drift or stick to the old tab.
   useLayoutEffect(() => {
     const bar = barRef.current;
     if (!bar) return;
-    const center = itemCenter(activeTab);
-    if (center) setLens(center);
-    else {
-      const rect = bar.getBoundingClientRect();
-      setLens({ x: rect.width / 2, y: rect.height / 2 });
-    }
+    const centerOnActive = () => {
+      const target = itemCenter(activeTab);
+      if (target) setLens(clampToBar(target.x, target.y));
+      else {
+        const rect = bar.getBoundingClientRect();
+        setLens({ x: rect.width / 2, y: rect.height / 2 });
+      }
+    };
+    centerOnActive();
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(centerOnActive);
+    });
+    window.addEventListener('resize', centerOnActive);
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+      window.removeEventListener('resize', centerOnActive);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [portal, activeTab, items.length]);
 
@@ -249,6 +264,8 @@ export function BottomNav({
             >
               {active && (
                 <span
+                  key={`pill-${activeTab}`}
+                  data-testid="nav-active-pill"
                   className={`absolute inset-y-1.5 left-1/2 w-[86%] -translate-x-1/2 rounded-2xl ${
                     skin.isDark ? 'bg-white/10' : 'bg-white/70'
                   }`}

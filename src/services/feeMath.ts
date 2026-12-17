@@ -48,6 +48,8 @@ export interface VisaQuoteInput {
   /** Certified translation is priced per document (not per traveler). */
   translatedDocCount?: number;
   includeLegalization?: boolean;
+  /** Region-appropriate insurance wording (see visaPolicy.insuranceLabelFor). */
+  insuranceLabel?: string;
 }
 
 export function computeVisaQuote(input: VisaQuoteInput): PriceBreakdown {
@@ -60,7 +62,7 @@ export function computeVisaQuote(input: VisaQuoteInput): PriceBreakdown {
   if (input.zeroHassle) {
     lines.push(
       {
-        label: 'Travel medical insurance (€30k cover)',
+        label: input.insuranceLabel ?? 'Travel medical insurance (€30k cover)',
         amountUsd: roundUsd(FEE_TABLE.insurancePremiumUsd * travelers),
       },
       {
@@ -105,6 +107,8 @@ export interface ComboQuoteInput {
   travelers?: number;
   itineraryDays?: number;
   translatedDocCount?: number;
+  /** Region-appropriate insurance wording (see visaPolicy.insuranceLabelFor). */
+  insuranceLabel?: string;
 }
 
 /**
@@ -117,7 +121,7 @@ export function computeComboQuote(input: ComboQuoteInput): PriceBreakdown {
   const lines: PriceLine[] = [
     { label: 'Government visa fee', amountUsd: roundUsd(input.visaFeeUsd * travelers) },
     { label: 'BSS concierge service fee', amountUsd: roundUsd(FEE_TABLE.serviceFeeUsd * travelers) },
-    { label: 'Travel medical insurance (€30k cover)', amountUsd: roundUsd(FEE_TABLE.insurancePremiumUsd * travelers) },
+    { label: input.insuranceLabel ?? 'Travel medical insurance (€30k cover)', amountUsd: roundUsd(FEE_TABLE.insurancePremiumUsd * travelers) },
     { label: 'Confirmed flight reservation', amountUsd: roundUsd((FEE_TABLE.flightReservationUsd + input.flightUsd) * travelers) },
     {
       label: `Hotel & accommodation plan (${hotelNights} night${hotelNights === 1 ? '' : 's'})`,

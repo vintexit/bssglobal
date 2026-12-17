@@ -9,10 +9,11 @@
  * at /visa/:countrySlug (URL-addressable, refresh-safe).
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Search, Timer } from 'lucide-react';
 import type { ApiGateway } from '@/services/apiGateway';
 import { useEcosystem } from '@/services/useEcosystem';
+import { getCitizenOf, rulesForPassport, saveCitizenOf } from '@/services/visaPolicy';
 import { Badge, Card, SectionTitle } from '@/shell/ui';
 import type { Country, VisaCategory, VisaRule } from '@/types/ecosystem';
 import {
@@ -23,6 +24,9 @@ import {
   validityLabel,
   visaByDate,
 } from '@/data/destinationArt';
+
+/** Cards shown before "Load More" keeps the page scannable at any width. */
+const PAGE_SIZE = 12;
 
 const CATEGORY_FILTERS: ReadonlyArray<{ id: VisaCategory | 'all'; label: string }> = [
   { id: 'all', label: 'All' },
@@ -71,14 +75,22 @@ export function VisasDirectory({
   const state = useEcosystem(gateway);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<VisaCategory | 'all'>('all');
-  const [citizenOf, setCitizenOf] = useState('BD');
+  const [citizenOf, setCitizenOf] = useState(getCitizenOf());
   const [destinationPick, setDestinationPick] = useState('');
+  const [checkVisaError, setCheckVisaError] = useState<string | null>(null);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+
+  // Keep the passport selector in one place — country pages + wizard reuse it.
+  useEffect(() => {
+    saveCitizenOf(citizenOf);
+  }, [citizenOf]);
 
   const results = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const byCategory = state.countries.filter(
-      (country) => category === 'all' || country.visaRules.some((r) => r.category === category),
-    );
+    const byCategory = state.countries.filter((country) => {
+      const rules = rulesForPassport(country, citizenOf);
+      return category === 'all' || rules.some((r) => r.category === category);
+    });
     if (q === '') return byCategory;
     // Tier 1 — exact ISO code or exact alias ("uk" → United Kingdom, not Ukraine)
     const exact = byCategory.filter(
@@ -92,15 +104,46 @@ export function VisasDirectory({
         country.name.toLowerCase().includes(q) ||
         (SEARCH_ALIASES[country.iso2] ?? []).some((alias) => alias.includes(q)),
     );
-  }, [state.countries, query, category]);
+  }, [state.countries, query, category, citizenOf]);
+
+  // Filters only offer visa types actually obtainable for the selected passport.
+  const availableCategories = useMemo(() => {
+    const set = new Set<VisaCategory>();
+    for (const country of state.countries) {
+      for (const rule of rulesForPassport(country, citizenOf)) set.add(rule.category);
+    }
+    return set;
+  }, [state.countries, citizenOf]);
+
+  // Active search/filter shows every match; browsing paginates for scanability.
+  const filtering = query.trim() !== '' || category !== 'all';
+  const visible = filtering ? results : results.slice(0, visibleCount);
 
   const ruleFor = (country: Country): VisaRule => {
-    const preferred = category !== 'all' ? country.visaRules.find((r) => r.category === category) : undefined;
-    return preferred ?? country.visaRules[0]!;
+    const rules = rulesForPassport(country, citizenOf);
+    const preferred = category !== 'all' ? rules.find((r) => r.category === category) : undefined;
+    return preferred ?? rules[0]!;
   };
 
   const go = (country: Country | undefined) => {
-    if (country) onNavigateVisa(countrySlug(country.name));
+    if (country) {
+      setCheckVisaError(null);
+      onNavigateVisa(countrySlug(country.name));
+    }
+  };
+
+  /** Check Visa — never navigate blind: require a real destination selection. */
+  const runCheckVisa = () => {
+    const picked = state.countries.find((c) => c.iso2 === destinationPick);
+    if (picked) {
+      go(picked);
+      return;
+    }
+    if (query.trim() !== '' && results.length === 1) {
+      go(results[0]);
+      return;
+    }
+    setCheckVisaError('Please select a destination country first');
   };
 
   return (
@@ -164,15 +207,20 @@ export function VisasDirectory({
           <button
             type="button"
             data-testid="check-visa-btn"
-            onClick={() => go(results[0])}
+            onClick={runCheckVisa}
             className="rounded-xl border border-[#006CE4]/25 bg-[#006CE4]/10 px-3 py-2 text-[12px] font-bold text-[#006CE4]"
           >
             Check Visa
           </button>
         </div>
+        {checkVisaError && (
+          <p role="alert" data-testid="check-visa-error" className="mt-1.5 rounded-lg border border-rose-300/60 bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-600">
+            {checkVisaError}
+          </p>
+        )}
 
         <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1">
-          {CATEGORY_FILTERS.map((filter) => (
+          {CATEGORY_FILTERS.filter((filter) => filter.id === 'all' || availableCategories.has(filter.id)).map((filter) => (
             <button
               key={filter.id}
               type="button"
@@ -189,10 +237,11 @@ export function VisasDirectory({
           ))}
         </div>
 
-        <button
-          type="button"
-          data-testid="client-open-wizard"
-          onClick={() => onApply('AE', 'e_visa')}
+          <button
+            type="button"
+            data-testid="client-open-wizard"
+            data-primary-cta="true"
+            onClick={() => onApply('AE', 'e_visa')}
           className="mt-2 w-full rounded-full bg-[#006CE4] py-2.5 text-[12px] font-bold text-white shadow-[0_8px_20px_rgba(0,108,228,0.35)]"
         >
           Start a Zero-Hassle Application
@@ -206,8 +255,9 @@ export function VisasDirectory({
             {query || category !== 'all' ? 'Matching Destinations' : 'Popular Destinations'}
           </h2>
         </div>
-        <div className="grid grid-cols-2 gap-x-2.5 gap-y-3">
-          {results.map((country) => {
+        {/* Responsive destination grid — 2 cols mobile, 3 tablet, 4 on desktop */}
+        <div className="grid grid-cols-2 gap-x-2.5 gap-y-3 md:grid-cols-3 xl:grid-cols-4">
+          {visible.map((country) => {
             const rule = ruleFor(country);
             const img = destinationImage(country.iso2);
             return (
@@ -218,12 +268,14 @@ export function VisasDirectory({
                 onClick={() => go(country)}
                 className="group text-left"
               >
-                <div className="relative aspect-[3/4] overflow-hidden rounded-[18px] shadow-[0_10px_26px_rgba(11,37,69,0.16)] transition-transform duration-200 group-hover:-translate-y-0.5">
+                <div className="relative aspect-[3/4] max-h-[340px] min-h-[220px] overflow-hidden rounded-[18px] shadow-[0_10px_26px_rgba(11,37,69,0.16)] transition-transform duration-200 group-hover:-translate-y-0.5">
                   <img
                     src={img}
-                    alt=""
+                    alt={`${country.name} — destination highlight`}
                     loading="lazy"
-                    className="absolute inset-0 h-full w-full object-cover"
+                    width={320}
+                    height={420}
+                    className="absolute inset-0 h-full w-full bg-[#E3EAF4] object-cover"
                     style={{ objectPosition: countryCrop(country.iso2) }}
                     onError={(e) => {
                       (e.currentTarget as HTMLImageElement).style.display = 'none';
@@ -264,11 +316,21 @@ export function VisasDirectory({
             );
           })}
           {results.length === 0 && (
-            <div className="col-span-2 rounded-xl border border-dashed border-[#0B2545]/15 px-3 py-6 text-center text-[11px] font-semibold text-[#0B2545]/50">
+            <div className="col-span-2 rounded-xl border border-dashed border-[#0B2545]/15 px-3 py-6 text-center text-[11px] font-semibold text-[#0B2545]/50 md:col-span-3 xl:col-span-4">
               No destinations match — try another search.
             </div>
           )}
         </div>
+        {!filtering && visibleCount < results.length && (
+          <button
+            type="button"
+            data-testid="load-more-destinations"
+            onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
+            className="mt-3 w-full rounded-full border border-[#0B2545]/12 bg-white py-2.5 text-[12px] font-bold text-[#0B2545] shadow-sm"
+          >
+            Load more destinations ({results.length - visibleCount} remaining)
+          </button>
+        )}
       </div>
     </>
   );
