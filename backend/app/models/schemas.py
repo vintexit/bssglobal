@@ -303,6 +303,9 @@ class HealthResponse(ApiModel):
     app: str
     environment: str
     store: str
+    # Number of call-history rows the store can serve; proves history survives
+    # a redeploy instead of living only in memory.
+    calls_stored: int = 0
     integrations: dict[str, str]
 
 

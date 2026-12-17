@@ -70,6 +70,7 @@ def create_app() -> FastAPI:
             "app": s.app_name,
             "environment": s.environment,
             "store": get_store().mode,
+            "calls_stored": len(get_store().list_calls()),
             "integrations": {
                 "supabase": s.integration_mode(s.supabase_url, s.supabase_service_role_key),
                 "telephony_twilio": s.integration_mode(s.twilio_account_sid, s.twilio_auth_token),

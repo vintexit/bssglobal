@@ -18,9 +18,12 @@ SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are configured.
 from __future__ import annotations
 
 import copy
+import logging
 import threading
 from datetime import datetime, timezone
 from typing import Any
+
+log = logging.getLogger(__name__)
 
 from app.core.config import get_settings
 from app.services import agency_seed, seed_data
@@ -573,13 +576,60 @@ class SupabaseStore(InMemoryStore):
             pass
         return stored
 
+    CALL_EVENT = "call_log"
+
     def upsert_call(self, record: dict) -> dict:
+        """Keep the call in memory and snapshot it durably.
+
+        voice_call_logs cannot hold this record (its status is a fixed enum and
+        it has no direction/purpose/recording columns), so each change is
+        appended to realtime_events, which the service role may write. Reads
+        take the newest snapshot per call, so history survives every deploy.
+        """
         stored = super().upsert_call(record)
         try:
-            self._sb.table("call_logs").upsert(stored).execute()
-        except Exception:
-            pass
+            self._sb.table("realtime_events").insert({
+                "event_type": self.CALL_EVENT,
+                "payload": stored,
+            }).execute()
+        except Exception as exc:
+            log.warning("call history not persisted: %s", exc)
         return stored
+
+    def _snapshots(self, limit: int = 400) -> dict[str, dict]:
+        """Newest snapshot per call id, from the durable event log."""
+        rows: dict[str, dict] = {}
+        try:
+            res = (
+                self._sb.table("realtime_events")
+                .select("payload")
+                .eq("event_type", self.CALL_EVENT)
+                .order("created_at", desc=True)
+                .limit(limit)
+                .execute()
+            )
+        except Exception as exc:
+            log.warning("call history unreadable: %s", exc)
+            return rows
+        for row in res.data or []:
+            payload = row.get("payload") or {}
+            call_id = payload.get("id")
+            if call_id and call_id not in rows:
+                rows[call_id] = payload
+        return rows
+
+    def list_calls(self, status: str | None = None) -> list[dict]:
+        merged = {**self._snapshots(), **{k: v for k, v in self.calls.items()}}
+        rows = [copy.deepcopy(c) for c in merged.values()]
+        if status:
+            rows = [c for c in rows if c.get("status") == status]
+        return sorted(rows, key=lambda c: c.get("startedAt") or "", reverse=True)
+
+    def get_call(self, call_id: str) -> dict | None:
+        found = super().get_call(call_id)
+        if found:
+            return found
+        return self._snapshots().get(call_id)
 
 
 _store: InMemoryStore | None = None

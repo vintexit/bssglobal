@@ -92,6 +92,18 @@ const SUPABASE_URL = (ENV.VITE_SUPABASE_URL ?? '').replace(/\/+$/, '');
 const SUPABASE_ANON_KEY = ENV.VITE_SUPABASE_ANON_KEY ?? '';
 const LIVE_API_TOKEN = ENV.VITE_API_TOKEN ?? '';
 
+/** Prefer the signed-in staff token; the env token is only a fallback. */
+async function liveAuthToken(): Promise<string> {
+  try {
+    const { getStaffAccessToken } = await import('@/services/staffAuth');
+    const staff = await getStaffAccessToken();
+    if (staff) return staff;
+  } catch {
+    /* not signed in as staff */
+  }
+  return LIVE_API_TOKEN;
+}
+
 /** True when the frontend is wired to the live FastAPI backend. */
 export const isLiveApiMode = API_BASE_URL.length > 0;
 
@@ -120,7 +132,8 @@ async function liveFetchJson<T>(path: string, init?: RequestInit): Promise<T | n
       'Content-Type': 'application/json',
       ...(init?.headers as Record<string, string> | undefined),
     };
-    if (LIVE_API_TOKEN) headers.Authorization = `Bearer ${LIVE_API_TOKEN}`;
+    const token = await liveAuthToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
     if (!res.ok) {
       // 401/403 are expected for endpoints the current role may not use; the
