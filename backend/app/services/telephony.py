@@ -286,15 +286,18 @@ def speak_mulaw(text: str) -> bytes:
 
 
 def stream_twiml(agent_id: str, base_url: str) -> str:
-    """TwiML that hands the call's audio to our WebSocket."""
+    """TwiML that hands the call's audio to our WebSocket.
+
+    No <Say> preamble: the agent greets in Bangla over the stream itself, so the
+    caller hears one voice instead of a US-English robot followed by the agent.
+    """
     ws = base_url.replace("https://", "wss://").replace("http://", "ws://").rstrip("/")
     return (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         "<Response>\n"
-        "  <Say voice=\"Polly.Joanna\">Connecting you to the BSS Global assistant.</Say>\n"
         f'  <Connect><Stream url="{ws}/voice-swarm/stream">'
         f'<Parameter name="agentId" value="{agent_id}"/></Stream></Connect>\n'
-        "  <Pause length=\"60\"/>\n"
+        "  <Hangup/>\n"
         "</Response>"
     )
 

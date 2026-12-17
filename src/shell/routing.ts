@@ -23,6 +23,8 @@ export const PORTAL_PATHS: Record<PortalId, string> = {
 export interface AppLocation {
   portal: PortalId;
   visaSlug: string | null;
+  /** True when the address bar points at a path this app does not serve. */
+  notFound: boolean;
 }
 
 export function visaPath(slug: string): string {
@@ -31,11 +33,13 @@ export function visaPath(slug: string): string {
 
 export function parseLocation(pathname: string = window.location.pathname): AppLocation {
   const path = pathname.replace(/\/+$/, '') || '/';
-  if (path === PORTAL_PATHS.admin) return { portal: 'admin', visaSlug: null };
-  if (path === PORTAL_PATHS.cockpit) return { portal: 'cockpit', visaSlug: null };
+  if (path === PORTAL_PATHS.admin) return { portal: 'admin', visaSlug: null, notFound: false };
+  if (path === PORTAL_PATHS.cockpit) return { portal: 'cockpit', visaSlug: null, notFound: false };
+  if (path === PORTAL_PATHS.client) return { portal: 'client', visaSlug: null, notFound: false };
   const visaMatch = path.match(/^\/visa\/([a-z0-9-]+)$/);
-  if (visaMatch) return { portal: 'client', visaSlug: visaMatch[1]! };
-  return { portal: 'client', visaSlug: null };
+  if (visaMatch) return { portal: 'client', visaSlug: visaMatch[1]!, notFound: false };
+  // Anything else used to fall through to the home page with a wrong URL.
+  return { portal: 'client', visaSlug: null, notFound: true };
 }
 
 function pushPath(target: string, state: unknown): void {

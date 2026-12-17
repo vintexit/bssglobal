@@ -24,6 +24,7 @@ import { GlassBackdrop } from '@/shell/GlassBackdrop';
 import { PortalHeader } from '@/shell/PortalHeader';
 import { Toast } from '@/shell/ui';
 import { onPortalPopState, parseLocation, pushPortalPath, pushVisaPath } from '@/shell/routing';
+import { NotFoundView } from '@/shell/NotFoundView';
 import { AdminPortal } from '@/portals/admin/AdminPortal';
 import { ClientPortal } from '@/portals/client/ClientPortal';
 import { CockpitPortal } from '@/portals/cockpit/CockpitPortal';
@@ -33,6 +34,7 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
   const state = useEcosystem(gateway);
   const { activePortal, activeRole, activeTabByPortal, theme } = state.session;
   const [visaSlug, setVisaSlug] = useState<string | null>(() => parseLocation().visaSlug);
+  const [notFound, setNotFound] = useState<boolean>(() => parseLocation().notFound);
   const { user: staffUser } = useStaffAuth();
   const demoMode = demoModeEnabled();
 
@@ -74,9 +76,11 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
     const fromUrl = parseLocation();
     if (fromUrl.portal !== state.session.activePortal) gateway.switchPortal(fromUrl.portal);
     setVisaSlug(fromUrl.visaSlug);
+    setNotFound(fromUrl.notFound);
     return onPortalPopState((loc) => {
       gateway.switchPortal(loc.portal);
       setVisaSlug(loc.visaSlug);
+      setNotFound(loc.notFound);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -84,6 +88,7 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
   const onSwitchPortal = (portal: PortalId) => {
     pushPortalPath(portal);
     setVisaSlug(null);
+    setNotFound(false);
     gateway.switchPortal(portal);
     resetScroll();
   };
@@ -96,6 +101,7 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
       pushPortalPath('client');
     }
     setVisaSlug(slug);
+    setNotFound(false);
     resetScroll();
   };
 
@@ -143,7 +149,10 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
         data-testid="scroll-viewport"
         className="relative z-10 flex-1 min-h-0 space-y-3.5 overflow-y-auto overflow-x-hidden px-3 pt-2 pb-[128px]"
       >
-        {activePortal === 'client' && (
+        {activePortal === 'client' && notFound && (
+          <NotFoundView onHome={() => onSwitchPortal('client')} />
+        )}
+        {activePortal === 'client' && !notFound && (
           <ClientPortal
             gateway={gateway}
             activeTab={activeTabByPortal.client}

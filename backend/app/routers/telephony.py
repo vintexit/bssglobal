@@ -13,6 +13,7 @@ import asyncio
 import base64
 import json
 import logging
+import time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect, status
 from fastapi.responses import Response
@@ -26,7 +27,7 @@ log = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/voice-swarm", tags=["telephony"])
 
-SILENCE_LIMIT = 12000  # bytes of mu-law (~1.5 s) that close a turn
+SILENCE_LIMIT = 8000  # bytes of mu-law (~1.0 s) that close a turn
 MAX_TURN_BYTES = 72000  # hard stop (~9 s) so a noisy line cannot grow forever
 SPEECH_RMS = 450  # above this the frame counts as speech
 
@@ -59,6 +60,31 @@ def call_out(
     return result
 
 
+GREETING = (
+    "আসসালামু আলাইকুম। আমি {name}, বিএসএস গ্লোবাল থেকে বলছি। "
+    "ভিসা, ওয়ার্ক পারমিট বা ট্রাভেল নিয়ে কীভাবে সাহায্য করতে পারি, বলুন।"
+)
+
+
+async def _play(ws: WebSocket, stream_sid: str, speech: bytes, interrupt: asyncio.Event) -> None:
+    """Stream mu-law to the caller in real time, stopping on barge-in."""
+    for payload in telephony.frames(speech):
+        if interrupt.is_set():
+            log.info("caller interrupted the agent")
+            return
+        await ws.send_text(json.dumps({
+            "event": "media",
+            "streamSid": stream_sid,
+            "media": {"payload": payload},
+        }))
+        await asyncio.sleep(0.02)  # 20 ms per frame = real time
+    await ws.send_text(json.dumps({
+        "event": "mark",
+        "streamSid": stream_sid,
+        "mark": {"name": "turn"},
+    }))
+
+
 @router.websocket("/stream")
 async def stream(ws: WebSocket) -> None:
     """Bidirectional media loop with Twilio."""
@@ -69,6 +95,26 @@ async def stream(ws: WebSocket) -> None:
     silence = 0
     speaking = False
     history: list[dict[str, str]] = []
+    interrupt = asyncio.Event()
+    speaker: asyncio.Task | None = None
+
+    async def say(text: str) -> None:
+        """Speak a turn without blocking the receive loop."""
+        nonlocal speaking, speaker
+        if speaker and not speaker.done():
+            return
+        speech = await asyncio.to_thread(telephony.speak_mulaw, text)
+        if not speech or not stream_sid:
+            return
+        interrupt.clear()
+        speaking = True
+        speaker = asyncio.create_task(_play(ws, stream_sid, speech, interrupt))
+
+        def _done(_t: asyncio.Task) -> None:
+            nonlocal speaking
+            speaking = False
+
+        speaker.add_done_callback(_done)
 
     try:
         while True:
@@ -81,13 +127,27 @@ async def stream(ws: WebSocket) -> None:
                 stream_sid = start.get("streamSid")
                 params = start.get("customParameters") or {}
                 agent_id = params.get("agentId") or agent_id
+                agent = _agent(agent_id) or {}
+                name = str(agent.get("name") or "সারাহ")
                 log.info("call started stream=%s agent=%s", stream_sid, agent_id)
+                asyncio.create_task(say(GREETING.format(name=name)))
 
             elif event == "media":
-                if speaking:
-                    continue  # do not transcribe our own voice
                 chunk = base64.b64decode((msg.get("media") or {}).get("payload") or "")
                 if not chunk:
+                    continue
+                if speaking:
+                    if telephony.rms(chunk) > SPEECH_RMS:
+                        # barge-in: stop our audio and flush Twilio's buffer
+                        interrupt.set()
+                        speaking = False
+                        buffer.clear()
+                        silence = 0
+                        if stream_sid:
+                            await ws.send_text(json.dumps({
+                                "event": "clear",
+                                "streamSid": stream_sid,
+                            }))
                     continue
                 buffer += chunk
                 silence = 0 if telephony.rms(chunk) > SPEECH_RMS else silence + len(chunk)
@@ -97,7 +157,8 @@ async def stream(ws: WebSocket) -> None:
                 audio = bytes(buffer)
                 buffer.clear()
                 silence = 0
-                text, reply, speech = await asyncio.to_thread(
+                started = time.monotonic()
+                text, reply, _speech = await asyncio.to_thread(
                     _turn, audio, agent_id, history
                 )
                 if not reply:
@@ -105,23 +166,11 @@ async def stream(ws: WebSocket) -> None:
                 if text:
                     history.append({"role": "user", "content": text})
                 history.append({"role": "assistant", "content": reply})
-
-                if speech and stream_sid:
-                    speaking = True
-                    try:
-                        for payload in telephony.frames(speech):
-                            await ws.send_text(json.dumps({
-                                "event": "media",
-                                "streamSid": stream_sid,
-                                "media": {"payload": payload},
-                            }))
-                        await ws.send_text(json.dumps({
-                            "event": "mark",
-                            "streamSid": stream_sid,
-                            "mark": {"name": "turn"},
-                        }))
-                    finally:
-                        speaking = False
+                log.info(
+                    "turn done in %.1fs (heard %d chars, replied %d)",
+                    time.monotonic() - started, len(text), len(reply),
+                )
+                await say(reply)
 
             elif event == "stop":
                 log.info("call stopped stream=%s", stream_sid)
@@ -132,6 +181,8 @@ async def stream(ws: WebSocket) -> None:
     except Exception as exc:  # never leave the socket hanging
         log.warning("stream error: %s", exc)
     finally:
+        if speaker and not speaker.done():
+            speaker.cancel()
         try:
             await ws.close()
         except Exception:
