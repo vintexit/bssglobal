@@ -18,6 +18,7 @@ import base64
 import io
 import logging
 import os
+import shutil
 import subprocess
 import wave
 
@@ -104,11 +105,28 @@ def _wav_to_mulaw(data: bytes) -> bytes | None:
     return _pcm_to_ulaw(pcm)
 
 
+def _ffmpeg_binary() -> str:
+    """ffmpeg from PATH, else the static binary shipped by imageio-ffmpeg.
+
+    Render runs a native Python image with no system ffmpeg, and edge-tts only
+    emits mp3, so a bundled binary keeps the fallback working there.
+    """
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    try:
+        import imageio_ffmpeg
+
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return "ffmpeg"
+
+
 def _ffmpeg_to_mulaw(data: bytes) -> bytes:
     """Any ffmpeg-readable audio -> raw 8 kHz mono mu-law."""
     proc = subprocess.run(
         [
-            "ffmpeg", "-hide_banner", "-loglevel", "error",
+            _ffmpeg_binary(), "-hide_banner", "-loglevel", "error",
             "-i", "pipe:0", "-f", "mulaw", "-ar", str(MULAW_RATE),
             "-ac", "1", "pipe:1",
         ],
