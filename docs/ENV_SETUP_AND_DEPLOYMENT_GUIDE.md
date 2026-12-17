@@ -5,7 +5,43 @@
 > `<SET_IN_RENDER>`, `<STORE_IN_PASSWORD_MANAGER>`). Keep real values in a
 > password manager or the hosting dashboards only.
 
-Last reviewed: 2026-12-16
+Last reviewed: 2026-12-17
+
+---
+
+## 0. Live deployment status (updated 2026-12-17)
+
+| Item | Status / value |
+|---|---|
+| Production frontend | **LIVE** — https://bssglobal.vercel.app |
+| Key pages | https://bssglobal.vercel.app/visa/france · /admin · /cockpit |
+| Vercel project | `bssglobal` (`prj_X6UwUFOjrSPZhs0CO5CyT2ZSivHJ`, team VisaHobe) |
+| Backend (FastAPI) | **LIVE** — https://bssglobal.onrender.com (Render service `bssglobal`), health check `GET /health` → `{status: ok, store: supabase, integrations: {supabase: live, ...}}` |
+| Render blueprint | Canonical `render.yaml` at repo root; service `bssglobal`, `rootDir: backend`, health `/health` (one-click: https://render.com/deploy?repo=https://github.com/vintexit/bssglobal) |
+| Supabase | **READY** — project `bssglobal` (`fvyyjjlmxxlxkafaiqan`, ap-southeast-1, Postgres 17). Schema 10/10 tables RLS-enabled, 25 policies, 6 RBAC functions, `users_role_source` trigger live (migration 003 applied) |
+
+### Environment variable checklist (current state)
+
+| Variable | Where | Status |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Vercel (prod/preview/dev) | ✅ SET — `https://fvyyjjlmxxlxkafaiqan.supabase.co` |
+| `VITE_SUPABASE_ANON_KEY` | Vercel (prod/preview/dev) | ✅ SET — matches the project's anon (publishable) key |
+| `VITE_DEMO_MODE` | Vercel | ✅ OFF (unset in production — demo via `?demo=true` only) |
+| `VITE_API_BASE_URL` | Vercel (production) | ✅ SET — `https://bssglobal.onrender.com` (live API mode on; redeploy to re-bake after changes) |
+| `ENVIRONMENT`, `CORS_ORIGINS`, `SUPABASE_URL` | Render | ✅ preset in `render.yaml` (`ENVIRONMENT` may show `development` on the service — see security note below) |
+| `JWT_SECRET` | Render | ✅ auto-generated at blueprint deploy (`generateValue`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Render | ✅ SET at deploy (value lives only in the Render dashboard) — `/health` reports `integrations.supabase: live` |
+| All other server keys (Twilio, LiveKit, ElevenLabs, Deepgram, OpenAI, Anthropic, Amadeus, Allianz, SSLCommerz, Stripe, WhatsApp) | Render | ⏳ optional — features stay dormant until set |
+
+### Remaining manual touches (minimal by design)
+
+1. **First staff login** — create one account per Section 4 (Supabase Dashboard → Authentication → Add user + App Metadata `role: super_admin`). No staff accounts exist yet (`auth.users` is empty), so `/admin` and `/cockpit` sign-in cannot succeed until this step.
+2. **Rotate credentials** — Supabase `service_role_key` + DB password (they were surfaced in transcripts during provisioning; keep new values only in the Render dashboard / password manager).
+
+### Security posture of the live backend
+
+- Unauthenticated API calls fall back to the least-privileged role **`client`** (`create_order`, `book_office_slot` only) while `ENVIRONMENT` is not `production` — guest booking flows work, every staff/admin endpoint returns 403/401. Regression-tested (`backend/tests/test_rbac.py::test_anonymous_fallback_is_client_role_never_super_admin`).
+- Set `ENVIRONMENT=production` on the Render service to reject anonymous access outright — do this once live client auth issues bearer tokens (or set a `VITE_API_TOKEN` staff token in the frontend `apiGateway`).
 
 ---
 
@@ -28,7 +64,7 @@ Last reviewed: 2026-12-16
 | Target | Command / trigger |
 |---|---|
 | Frontend (Vercel) | push to `main` → auto-deploy, or `vercel --prod` from the repo root |
-| Backend (Render) | one-click Blueprint from `backend/render.yaml` (Render dashboard → New → Blueprint), or `docker build -f backend/Dockerfile backend` + run `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| Backend (Render) | one-click Blueprint: https://render.com/deploy?repo=https://github.com/vintexit/bssglobal (canonical `render.yaml` at repo root), or `docker build -f backend/Dockerfile backend` + run `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
 | Database migrations | `supabase db push` against project `fvyyjjlmxxlxkafaiqan` (applies `supabase/migrations/001–003`) |
 | Local frontend | `npm install && npm run dev` |
 | Local backend | `cd backend && uvicorn app.main:app --reload` |
@@ -47,7 +83,7 @@ Vercel variables.
 
 | Variable | Required? | Feature it drives | Where to set / rotate |
 |---|---|---|---|
-| `VITE_API_BASE_URL` | Optional | Live FastAPI mode (orchestrator sync, Supabase Realtime cross-browser sync). Unset → demo/offline store (safe default) | `<SET_IN_VERCEL>` — value is the Render service URL |
+| `VITE_API_BASE_URL` | Optional | Live FastAPI mode (orchestrator sync, Supabase Realtime cross-browser sync). Unset → demo/offline store (safe default) | `https://bssglobal.onrender.com` (set in Vercel production) |
 | `VITE_SUPABASE_URL` | Optional | Supabase Auth (client sign-in + staff sign-in) | `<SET_IN_VERCEL>` — Supabase Dashboard → Settings → API → Project URL (`https://fvyyjjlmxxlxkafaiqan.supabase.co`) |
 | `VITE_SUPABASE_ANON_KEY` | Optional | Supabase Auth public key (publishable; safe for browsers) | `<SET_IN_VERCEL>` — Supabase Dashboard → Settings → API → anon/publishable key; rotate there |
 | `VITE_API_TOKEN` | Optional | Bearer token sent to the orchestrator (only if the backend requires auth) | `<SET_IN_VERCEL>` / `<STORE_IN_PASSWORD_MANAGER>` |
