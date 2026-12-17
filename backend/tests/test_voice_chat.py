@@ -97,13 +97,22 @@ def test_transcribe_rejects_empty_upload(client: TestClient, monkeypatch, h):
     assert res.status_code == 400
 
 
-def test_speak_returns_audio_or_503(client: TestClient, monkeypatch, h):
+def test_speak_uses_orpheus_then_the_edge_voice(client: TestClient, monkeypatch, h):
+    from app.services import telephony
+
     monkeypatch.setattr(voice_llm, "synthesize", lambda text: (b"RIFFfake", "audio/wav"))
     ok = client.post("/voice-swarm/speak", json={"text": "Hello from BSS Global"}, headers=h)
     assert ok.status_code == 200
     assert ok.headers["content-type"].startswith("audio/")
 
+    # Orpheus refuses until its terms are accepted; the browser must still speak.
     monkeypatch.setattr(voice_llm, "synthesize", lambda text: None)
+    monkeypatch.setattr(telephony, "speak_mp3", lambda text: b"ID3fake")
+    fallback = client.post("/voice-swarm/speak", json={"text": "Hello"}, headers=h)
+    assert fallback.status_code == 200
+    assert fallback.headers["content-type"] == "audio/mpeg"
+
+    monkeypatch.setattr(telephony, "speak_mp3", lambda text: b"")
     down = client.post("/voice-swarm/speak", json={"text": "Hello"}, headers=h)
     assert down.status_code == 503
 

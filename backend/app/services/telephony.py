@@ -263,6 +263,11 @@ def _edge_tts(text: str) -> bytes | None:
         return None
 
 
+def speak_mp3(text: str) -> bytes:
+    """edge-tts audio as mp3, for clients that can play it directly."""
+    return _edge_tts(text)
+
+
 def speak_mulaw(text: str) -> bytes:
     """Speak text and return Twilio-ready mu-law. Empty bytes when no TTS."""
     if not text.strip():
