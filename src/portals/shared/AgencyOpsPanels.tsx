@@ -121,9 +121,9 @@ export function B2BPanel({ gateway }: { gateway: ApiGateway }) {
               <span className={`rounded-md border px-1.5 py-0.5 ${e.demandLetter === 'received' ? 'border-emerald-400/30 bg-emerald-500/12 text-emerald-200' : e.demandLetter === 'pending' ? 'border-amber-400/30 bg-amber-500/12 text-amber-200' : 'border-rose-400/30 bg-rose-500/12 text-rose-200'}`}>
                 Demand letter: {e.demandLetter}
               </span>
-              <span className="rounded-md border border-white/12 bg-white/8 px-1.5 py-0.5 text-white/65">{e.batches} batches</span>
+              <span className="rounded-md border border-white/12 bg-white/8 px-1.5 py-0.5 text-white/65">{e.batches} {e.batches === 1 ? 'batch' : 'batches'}</span>
               <span className={`rounded-md border px-1.5 py-0.5 ${e.commissionBalanceUsd < 0 ? 'border-rose-400/30 bg-rose-500/12 text-rose-200' : 'border-white/12 bg-white/8 text-white/65'}`} data-testid={`employer-balance-${e.id}`}>
-                Balance ${e.commissionBalanceUsd.toLocaleString()}
+                Balance {e.commissionBalanceUsd < 0 ? '-' : ''}${Math.abs(e.commissionBalanceUsd).toLocaleString()}
               </span>
             </div>
             <div className="mt-2 flex flex-wrap gap-1.5">
