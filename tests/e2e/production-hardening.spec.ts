@@ -55,7 +55,11 @@ for (const viewport of VIEWPORTS) {
         expect(firstRow.length).toBeGreaterThanOrEqual(3);
       }
 
-      // Pagination keeps the page height reasonable
+      // Browsing shows the featured list (src/data/featuredCountries.ts); one
+      // toggle opens every destination, and that full list stays paginated so
+      // the page height stays reasonable.
+      await expect(page.getByTestId('toggle-all-destinations')).toBeVisible();
+      await page.getByTestId('toggle-all-destinations').click();
       await expect(page.getByTestId('load-more-destinations')).toBeVisible();
     });
 

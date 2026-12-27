@@ -18,7 +18,7 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
   return (
     <section
       data-testid="portal-card"
-      className={`rounded-2xl border border-white/80 bg-white/90 p-4 shadow-[0_8px_24px_rgba(11,37,69,0.10)] ${className}`}
+      className={`rounded-[22px] border border-white/70 bg-white/70 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(11,37,69,0.04),0_1px_2px_rgba(11,37,69,0.05),0_14px_34px_rgba(11,37,69,0.12)] backdrop-blur-[22px] backdrop-saturate-150 ${className}`}
     >
       {children}
     </section>
