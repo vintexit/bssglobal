@@ -66,6 +66,9 @@ describe('AppShell — 3-zone mobile-first layout', () => {
 
     goTo('/');
     expect(gateway.getState().session.activePortal).toBe('client');
+    // Home is the landing page now; the wizard lives in the Visas tab.
+    expect(screen.getByTestId('home-banner')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('nav-item-visas'));
     expect(screen.getByTestId('client-open-wizard')).toBeTruthy();
   });
 
@@ -88,7 +91,8 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     render(<AppShell gateway={gateway} />);
     const before = gateway.getState().applications.length;
 
-    // Open the Zero-Hassle wizard from the Visas directory
+    // Open the Zero-Hassle wizard from the Visas tab
+    fireEvent.click(screen.getByTestId('nav-item-visas'));
     fireEvent.click(screen.getByTestId('client-open-wizard'));
     expect(screen.getByTestId('application-wizard')).toBeTruthy();
 
