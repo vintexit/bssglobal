@@ -6,6 +6,8 @@
  * an authenticity we cannot prove.
  */
 import { jsPDF } from 'jspdf';
+import type { CheckRequest } from '@/services/visaCheckQueue';
+import { VERDICT_LABELS } from '@/services/visaCheckQueue';
 import type { VisaCheckInput, VisaCheckResult } from '@/services/visaCheck';
 import { HOW_WE_WORK, REFUSAL_GROUNDS, WHY_FAKE_VISAS } from '@/services/visaCheck';
 
@@ -129,4 +131,68 @@ export function downloadVisaBrief(input: VisaCheckInput, result: VisaCheckResult
   );
 
   doc.save(`BSS-Global-visa-brief-${input.countryIso2}-${new Date(result.checkedAt).toISOString().slice(0, 10)}.pdf`);
+}
+
+/**
+ * The brief for a queued check, written once an agent has opened the issuing
+ * authority's own site and recorded what it showed. Same honesty rules: the
+ * verdict is what the official record showed, never our own opinion of it.
+ */
+export function downloadCheckOutcomeBrief(request: CheckRequest): void {
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const margin = 48;
+  const width = 595 - margin * 2;
+  let y = margin;
+
+  const line = (text: string, size = 10.5, gap = 15, bold = false) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal');
+    doc.setFontSize(size);
+    const parts = doc.splitTextToSize(text, width) as string[];
+    for (const part of parts) {
+      if (y > 790) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.text(part, margin, y);
+      y += gap;
+    }
+  };
+
+  line('BSS Global — visa check brief', 17, 24, true);
+  line(`Destination: ${request.countryName} (${request.countryIso2})`, 10.5);
+  line(`Route: ${request.route === 'electronic' ? 'Electronic visa' : 'Sticker visa'}`, 10.5);
+  line(`Visa / reference: ${request.visaNumber || request.reference || '—'}`, 10.5);
+  line(`Passport on the document: ${request.passportNumber || '—'}`, 10.5);
+  line(`Requested by: ${request.userName} <${request.userEmail}>`, 10.5);
+  line(`Uploaded file: ${request.fileName || '—'}`, 10.5, 22);
+
+  const outcome = request.outcome;
+  if (outcome) {
+    line('What the issuing authority showed', 12.5, 18, true);
+    line(VERDICT_LABELS[outcome.verdict], 11, 16);
+    line(`Checked on ${new Date(outcome.checkedAt).toLocaleString()} by ${outcome.checkedBy}`, 9.5, 16);
+    line(`Official record opened: ${outcome.officialUrl || 'not recorded'}`, 9.5, 16);
+    if (outcome.note.trim()) line(outcome.note.trim(), 10.5, 20);
+  } else {
+    line('Status', 12.5, 18, true);
+    line('This request is still in the queue, so there is no result to report yet.', 10.5, 20);
+  }
+
+  line('What we can and cannot say', 12.5, 18, true);
+  line(
+    'We report what the issuing authority\u2019s own record showed at the time of the check. We cannot certify a document, and a visa can still be cancelled after it is issued. If anything here disagrees with your document, treat the official record as correct.',
+    10.5,
+    16,
+  );
+
+  line('Why visas are refused', 12.5, 18, true);
+  for (const ground of REFUSAL_GROUNDS) line(`• ${ground.title} — ${ground.body}`, 10, 14);
+
+  line('How we work', 12.5, 18, true);
+  for (const step of HOW_WE_WORK) line(`${step.step} — ${step.body}`, 10, 14);
+
+  y += 6;
+  line(`Generated ${new Date().toLocaleString()} · bssglobal.app`, 9, 12);
+
+  doc.save(`BSS-Global-visa-check-${request.countryIso2}-${request.id}.pdf`);
 }

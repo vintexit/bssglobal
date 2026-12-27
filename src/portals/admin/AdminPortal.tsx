@@ -15,6 +15,7 @@ import { GlassBackdrop } from '@/shell/GlassBackdrop';
 import { glassSkin } from '@/shell/glass';
 import type { Theme } from '@/types/ecosystem';
 import { AdminModules } from '@/portals/admin/AdminModules';
+import { CheckQueuePanel } from '@/portals/admin/CheckQueuePanel';
 import { MasterBrainModule } from '@/portals/admin/MasterBrainSheet';
 import { RoleAccessMatrix } from '@/portals/admin/RoleAccessMatrix';
 import { DestinationControl } from '@/portals/admin/DestinationControl';
@@ -56,6 +57,9 @@ export function AdminPortal({
         </div>
       </section>
 
+      <div className="mt-3">
+        <CheckQueuePanel theme={theme} />
+      </div>
       <section ref={bindSection('ai-brain')} data-testid="admin-ai-brain">
         <MasterBrainModule gateway={gateway} theme={theme} />
         <div className="mt-3.5">
