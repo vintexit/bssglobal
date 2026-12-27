@@ -1,65 +1,35 @@
 /**
- * Dedicated full Country Visa Page — /visa/:countrySlug (Atlys-style).
+ * Country visa page — /visa/:countrySlug
  *
- * Rendered inside the 3-zone client shell, URL-addressable and
- * refresh-safe. Dynamically built from the country dataset: hero with
- * photo + flag + guaranteed delivery date + approval rate, interactive
- * visa-category tabs, full fee breakdown with the optional All-Inclusive
- * Travel Bundle, step-by-step process timeline, itemized document
- * checklist, country-specific FAQs, and the Zero-Hassle Application CTA.
+ * Built from src/data/visaCategories.ts: the authority's own category names
+ * and codes, the government fee with the page it was read on and the date, our
+ * service fee as a separate line, then documents and steps for that exact
+ * category. Where a fee has not been read on the authority's page it says so
+ * and links out; nothing is invented.
  */
 
 import { useMemo, useState } from 'react';
-import {
-  ArrowLeft,
-  BadgeCheck,
-  CalendarCheck,
-  Check,
-  CircleDollarSign,
-  Clock3,
-  FileCheck2,
-  HelpCircle,
-  LifeBuoy,
-  ListChecks,
-  PlaneTakeoff,
-  ScanLine,
-  ShieldCheck,
-  Sparkles,
-  Stamp,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, BadgeCheck, CircleDollarSign, FileCheck2, Info, ListChecks, ShieldCheck, Stamp } from 'lucide-react';
 import type { ApiGateway } from '@/services/apiGateway';
-import { computeVisaQuote } from '@/services/feeMath';
-import { getCitizenOf, insuranceLabelFor, isStickerVisa, rulesForPassport, visaTypeLabel } from '@/services/visaPolicy';
-import type { Country, VisaCategory, VisaRule } from '@/types/ecosystem';
-import {
-  approvalLabel,
-  countryCrop,
-  countryTint,
-  destinationImage,
-  validityLabel,
-  visaByDate,
-} from '@/data/destinationArt';
-import { useMoney } from '@/services/currency';
+import { useEcosystem } from '@/services/useEcosystem';
+import { getCitizenOf, rulesForPassport } from '@/services/visaPolicy';
+import type { VisaCategory } from '@/types/ecosystem';
+import { PENDING_CATALOGUES, VISA_CATEGORIES, FX, toUsd, type VisaCategoryEntry } from '@/data/visaCategories';
+import { countryCrop, countryTint, destinationImage } from '@/data/destinationArt';
 
+const PURPOSE_LABEL: Record<VisaCategoryEntry['purpose'], string> = {
+  tourist: 'Tourist', business: 'Business', work: 'Work', study: 'Study', family: 'Family',
+};
 
-export function formatProcessing(hours: number): string {
-  if (hours <= 24) return `${hours} hours`;
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? '' : 's'}`;
-}
+const PURPOSE_TO_RULE: Record<VisaCategoryEntry['purpose'], VisaCategory> = {
+  tourist: 'tourist', business: 'business', work: 'work_employment', study: 'tourist', family: 'tourist',
+};
 
-interface TabDef {
-  key: string;
-  label: string;
-  match: VisaCategory[];
-}
+const money = (amount: number, currency: string) =>
+  `${currency} ${amount.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
-const TAB_DEFS: readonly TabDef[] = [
-  { key: 'e_visa', label: 'e-Visa / ETA', match: ['e_visa', 'eta'] },
-  { key: 'tourist', label: 'Tourist Visa', match: ['tourist'] },
-  { key: 'business', label: 'Business Visa', match: ['business'] },
-  { key: 'work_employment', label: 'Work & Employment', match: ['work_employment'] },
-];
+const usd = (value: number) =>
+  `$${value.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
 
 export function CountryVisaPage({
   gateway,
@@ -72,309 +42,220 @@ export function CountryVisaPage({
   onApply: (iso2: string, category: VisaCategory) => void;
   onBack: () => void;
 }) {
-  const usd = useMoney();
-  const country: Country = gateway.getCountry(iso2);
-  // Passport-specific reality: BD/IN/PK/NP citizens get embassy/VFS sticker
-  // rules for Schengen/UK/US-style destinations — never e-Visa/ETA.
+  const state = useEcosystem(gateway);
+  const country = state.countries.find((c) => c.iso2 === iso2);
   const citizenOf = getCitizenOf();
-  const rules = rulesForPassport(country, citizenOf);
-  const [activeTab, setActiveTab] = useState<string>(() => {
-    const first = TAB_DEFS.find((t) => t.match.some((c) => rules.some((r) => r.category === c)));
-    return first?.key ?? TAB_DEFS[0]!.key;
-  });
-  const [bundle, setBundle] = useState(true);
+  const catalogue = VISA_CATEGORIES[iso2];
+  const pending = PENDING_CATALOGUES[iso2];
+  const [selected, setSelected] = useState(0);
 
-  const tabRule = (tab: TabDef): VisaRule | undefined =>
-    tab.match.map((c) => rules.find((r) => r.category === c)).find(Boolean);
+  const serviceFeeFor = useMemo(() => {
+    if (!country) return null;
+    const rules = rulesForPassport(country, citizenOf);
+    if (!rules.length) return null;
+    return Math.min(...rules.map((r) => r.feeUsd));
+  }, [country, citizenOf]);
 
-  const visibleTabs = TAB_DEFS.filter((t) => t.match.some((c) => rules.some((r) => r.category === c)));
-  const tab = TAB_DEFS.find((t) => t.key === activeTab && visibleTabs.includes(t)) ?? visibleTabs[0] ?? TAB_DEFS[0]!;
-  const rule = tabRule(tab);
-  const fallbackRule = rules[0]!;
+  if (!country) {
+    return (
+      <div data-testid="country-visa-page" className="rounded-[18px] border border-[#0B2545]/10 bg-white p-6 text-center">
+        <h2 className="text-[15px] font-extrabold text-[#0B2545]">Destination not found</h2>
+        <button type="button" data-testid="visa-back" onClick={onBack} className="mt-3 rounded-full bg-[#006CE4] px-6 py-2.5 text-[12px] font-bold text-white">
+          Browse all destinations
+        </button>
+      </div>
+    );
+  }
 
-  const quote = useMemo(
-    () =>
-      computeVisaQuote({
-        visaFeeUsd: (rule ?? fallbackRule).feeUsd,
-        zeroHassle: bundle,
-        itineraryDays: 5,
-        translatedDocCount: 2,
-        insuranceLabel: insuranceLabelFor(country.iso2),
-      }),
-    [rule, fallbackRule, bundle, country.iso2],
-  );
-
-  const img = destinationImage(country.iso2);
-  const heroRule = rule ?? fallbackRule;
-
-  const faqs = useMemo(() => {
-    const r = heroRule;
-    return [
-      {
-        q: `How long does a ${country.name} visa take?`,
-        a: `Standard processing is ${formatProcessing(r.processingHours)} after your documents are ready. Apply today and we guarantee delivery by ${visaByDate(r.processingHours)}.`,
-      },
-      {
-        q: `How much does a ${country.name} visa cost?`,
-        a: `The government visa fee is ${usd(r.feeUsd)} and our concierge service fee is flat — the full transparent breakdown is above. No hidden fees, ever.`,
-      },
-      {
-        q: `How long can I stay in ${country.name}?`,
-        a: `This visa is valid for ${r.validityDays} days and permits a stay of up to ${r.maxStayDays} days per entry.`,
-      },
-      {
-        q: 'Which documents do I need?',
-        a: `${r.requiredDocs.length} documents — passport scan plus the items in the checklist above. With the All-Inclusive bundle we prepare, translate and arrange everything for you.`,
-      },
-      {
-        q: 'Do I need to visit an embassy?',
-        a: isStickerVisa(country.iso2, citizenOf)
-          ? `Yes — ${country.name} requires an embassy/visa-centre appointment for your passport (biometrics). We prepare the complete file, book your slot and accompany the submission — you only attend the appointment.`
-          : 'No. BSS Global handles the complete submission and collection on your behalf — that is the Zero-Hassle promise.',
-      },
-      {
-        q: 'What is the approval rate?',
-        a: `${approvalLabel(r.approvalRate)} on applications prepared by our visa team. We pre-verify every file before submission.`,
-      },
-    ];
-  }, [country.name, heroRule, citizenOf, usd]);
+  const entry = catalogue?.categories[selected];
+  const govUsd = entry?.govFee ? toUsd(entry.govFee.amount, entry.govFee.currency) : null;
+  const totalUsd = govUsd !== null && serviceFeeFor !== null ? govUsd + serviceFeeFor : null;
 
   return (
-    <div data-testid="country-visa-page" className="space-y-3.5">
-      {/* ── Hero banner ─────────────────────────────────────── */}
-      <div
-        data-testid="visa-hero"
-        className="relative overflow-hidden rounded-[22px] shadow-[0_16px_40px_rgba(11,37,69,0.22)]"
+    <div data-testid="country-visa-page" className="space-y-3">
+      <button
+        type="button"
+        data-testid="visa-back"
+        onClick={onBack}
+        className="flex items-center gap-1.5 text-[11.5px] font-bold text-[#0B2545]/70"
       >
-        <div className="relative h-[210px]">
-          <img
-            src={img}
-            alt={`${country.name} — destination highlight`}
-            className="absolute inset-0 h-full w-full object-cover"
-            style={{ objectPosition: countryCrop(country.iso2) }}
-            onError={(e) => {
-              (e.currentTarget as HTMLImageElement).style.display = 'none';
-            }}
-          />
-          <span className="absolute inset-0" style={{ background: countryTint(country.iso2) }} />
+        <ArrowLeft size={14} /> All destinations
+      </button>
 
-          <button
-            type="button"
-            data-testid="visa-back"
-            onClick={onBack}
-            aria-label="Back to destinations"
-            className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-white/92 px-2.5 py-1.5 text-[11px] font-bold text-[#0B2545] shadow-sm"
-          >
-            <ArrowLeft size={13} strokeWidth={2.6} /> Back
-          </button>
-
-          <div className="absolute inset-x-4 bottom-3">
-            <div className="flex items-center gap-1.5">
-              <span className="rounded-full bg-white/92 px-2 py-[3px] text-[10px] font-extrabold tracking-wide text-[#0B2545]">
-                {country.iso2}
-              </span>
-              <span className="flex items-center gap-1 rounded-full bg-[#059669]/92 px-2 py-[3px] text-[9px] font-bold text-white">
-                <ShieldCheck size={10} strokeWidth={2.6} /> {approvalLabel(heroRule.approvalRate)}
-              </span>
-            </div>
-            <h1 className="mt-1.5 text-[24px] font-extrabold leading-tight text-white [text-shadow:0_2px_12px_rgba(0,0,0,0.5)]">
-              {country.name} Visa
-            </h1>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <span className="flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-extrabold text-[#0B2545]">
-                <CalendarCheck size={11} className="text-[#059669]" /> Get Visa by {visaByDate(heroRule.processingHours)}
-              </span>
-              <span className="flex items-center gap-1 rounded-full bg-[#0B2545]/75 px-2.5 py-1 text-[10px] font-bold text-white">
-                <Clock3 size={11} /> {formatProcessing(heroRule.processingHours)} processing
-              </span>
-            </div>
-          </div>
+      {/* hero */}
+      <section data-testid="visa-hero" className="relative overflow-hidden rounded-[24px] bg-[#0B2545] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.16),0_16px_38px_rgba(11,37,69,0.3)]">
+        <img
+          src={destinationImage(country.iso2)}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover opacity-45"
+          style={{ objectPosition: countryCrop(country.iso2) }}
+          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+        />
+        <span className="absolute inset-0" style={{ background: countryTint(country.iso2) }} />
+        <div className="relative px-4 pb-4 pt-4">
+          <p className="text-[10.5px] font-bold uppercase tracking-[0.18em] text-white/65">{country.iso2} · {PURPOSE_LABEL[entry?.purpose ?? 'tourist']}</p>
+          <h1 className="mt-1 text-[22px] font-extrabold leading-tight tracking-tight">{country.name}</h1>
+          <p className="mt-1 max-w-[17rem] text-[12px] font-medium leading-relaxed text-white/75">
+            {catalogue?.categories.length ?? pending?.categories.length ?? 0} visa categories, the government fee for each,
+            and what the file needs.
+          </p>
+          {catalogue?.verifiedOn && (
+            <span className="mt-2.5 inline-flex items-center gap-1 rounded-full bg-white/14 px-2.5 py-1 text-[10px] font-bold text-white ring-1 ring-white/25">
+              <BadgeCheck size={11} /> Government fees read on {catalogue.verifiedOn}
+            </span>
+          )}
         </div>
-      </div>
+      </section>
 
-      {/* ── Interactive visa-category tabs (passport-filtered) ── */}
-      <div data-testid="visa-category-tabs" className="flex gap-1.5 overflow-x-auto pb-0.5">
-        {visibleTabs.map((t) => {
-          const active = t.key === activeTab;
+      {/* categories */}
+      <div data-testid="visa-category-tabs" className="space-y-1.5">
+        {(catalogue?.categories ?? []).map((c, index) => {
+          const active = index === selected;
           return (
             <button
-              key={t.key}
+              key={c.code}
               type="button"
-              data-testid={`visa-category-tab-${t.key}`}
-              onClick={() => setActiveTab(t.key)}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-bold ${
+              data-testid={`visa-category-tab-${c.code}`}
+              onClick={() => setSelected(index)}
+              className={`flex w-full items-center justify-between gap-2 rounded-[16px] border px-3 py-2.5 text-left ${
                 active
-                  ? 'bg-[#0B2545] text-white shadow-[0_6px_16px_rgba(11,37,69,0.28)]'
-                  : 'border border-[#0B2545]/12 bg-white text-[#0B2545]/70'
+                  ? 'border-[#006CE4]/35 bg-[#006CE4]/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]'
+                  : 'border-white/70 bg-white/70 backdrop-blur-[18px]'
               }`}
             >
-              {t.label}
+              <span className="min-w-0">
+                <span className="block truncate text-[12.5px] font-extrabold text-[#0B2545]">{c.name}</span>
+                <span className="mt-0.5 block text-[10.5px] font-semibold text-[#0B2545]/60">
+                  {PURPOSE_LABEL[c.purpose]} · {c.route === 'electronic' ? 'Electronic' : 'Sticker at the mission'}
+                </span>
+              </span>
+              <span className="shrink-0 text-right">
+                <span className="block text-[12.5px] font-extrabold tabular-nums text-[#0B2545]">
+                  {c.govFee ? money(c.govFee.amount, c.govFee.currency) : 'Verify'}
+                </span>
+                <span className="block text-[9.5px] font-bold uppercase tracking-wide text-[#0B2545]/45">govt fee</span>
+              </span>
             </button>
           );
         })}
+        {!catalogue && pending && (
+          <div className="space-y-1.5">
+            {pending.categories.map((c) => (
+              <a
+                key={c.code}
+                data-testid={`visa-category-tab-${c.code}`}
+                href={c.url}
+                target="_blank"
+                rel="noreferrer"
+                className="flex items-center justify-between gap-2 rounded-[16px] border border-white/70 bg-white/70 px-3 py-2.5 backdrop-blur-[18px]"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-[12.5px] font-extrabold text-[#0B2545]">{c.name}</span>
+                  <span className="mt-0.5 block text-[10.5px] font-semibold text-[#0B2545]/60">
+                    {PURPOSE_LABEL[c.purpose]} · fee not verified yet
+                  </span>
+                </span>
+                <span className="shrink-0 text-[10.5px] font-bold text-[#006CE4]">Official page</span>
+              </a>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* selected category summary */}
-      {rule ? (
-        <div className="flex flex-wrap gap-1.5 px-0.5">
-          <span className="rounded-full bg-[#006CE4]/10 px-2.5 py-1 text-[10px] font-bold text-[#006CE4]">
-            {visaTypeLabel(rule, citizenOf, country.iso2)}
-          </span>
-          <span className="rounded-full bg-[#F4F7FB] px-2.5 py-1 text-[10px] font-bold text-[#0B2545]/70">
-            Valid {validityLabel(rule.validityDays)}
-          </span>
-          <span className="rounded-full bg-[#F4F7FB] px-2.5 py-1 text-[10px] font-bold text-[#0B2545]/70">
-            Stay up to {rule.maxStayDays} days
-          </span>
-          {rule.badges.map((b) => (
-            <span key={b} className="rounded-full bg-[#059669]/10 px-2.5 py-1 text-[10px] font-bold text-[#059669]">
-              {b}
-            </span>
-          ))}
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-dashed border-[#0B2545]/20 bg-white/70 px-4 py-3 text-[11px] font-semibold text-[#0B2545]/70">
-          {tab.label} is not currently offered for {country.name} on this route. Our concierge can still arrange a
-          tailored application — start below and we will advise the best category.
-        </div>
+      {/* fee breakdown for the selected category */}
+      {entry && (
+        <section data-testid="visa-fee-breakdown" className="rounded-[20px] border border-white/70 bg-white/75 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_34px_rgba(11,37,69,0.1)] backdrop-blur-[22px]">
+          <h2 className="flex items-center gap-1.5 text-[13px] font-extrabold text-[#0B2545]">
+            <CircleDollarSign size={15} className="text-[#059669]" /> What it costs
+          </h2>
+
+          <div className="mt-2.5 space-y-1.5">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[11.5px] font-semibold text-[#0B2545]/75">Government fee</span>
+              <span className="text-[12.5px] font-extrabold tabular-nums text-[#0B2545]">
+                {entry.govFee ? money(entry.govFee.amount, entry.govFee.currency) : 'Verify on the official page'}
+              </span>
+            </div>
+            {entry.govFee?.note && (
+              <p className="text-[10px] font-medium leading-snug text-[#0B2545]/55">{entry.govFee.note}</p>
+            )}
+            {entry.govFeeNote && (
+              <p className="text-[10px] font-medium leading-snug text-[#0B2545]/55">{entry.govFeeNote}</p>
+            )}
+            <div className="flex items-baseline justify-between gap-2 border-t border-[#0B2545]/8 pt-1.5">
+              <span className="text-[11.5px] font-semibold text-[#0B2545]/75">BSS Global service fee</span>
+              <span className="text-[12.5px] font-extrabold tabular-nums text-[#0B2545]">
+                {serviceFeeFor !== null ? usd(serviceFeeFor) : 'Quoted per file'}
+              </span>
+            </div>
+            <div className="flex items-baseline justify-between gap-2 border-t border-[#0B2545]/8 pt-1.5">
+              <span className="text-[11.5px] font-extrabold text-[#0B2545]">Indicative total</span>
+              <span className="text-[13.5px] font-extrabold tabular-nums text-[#006CE4]">
+                {totalUsd !== null ? usd(totalUsd) : 'Confirm with us'}
+              </span>
+            </div>
+            <p className="flex items-start gap-1 text-[9.5px] font-medium leading-snug text-[#0B2545]/50">
+              <Info size={10} className="mt-[1px] shrink-0" />
+              Government fee converted at the {FX.asOf} rate; biometrics, courier and mission charges are billed at cost and are not included.
+            </p>
+            <a href={entry.source.url} target="_blank" rel="noreferrer" className="block text-[10px] font-bold text-[#006CE4] underline decoration-[#006CE4]/30">
+              {entry.source.label} · read {entry.source.accessed}
+            </a>
+          </div>
+        </section>
       )}
 
-      {/* ── Fee breakdown card ──────────────────────────────── */}
-      <div data-testid="visa-fee-breakdown" className="rounded-[18px] border border-[#0B2545]/10 bg-white p-4 shadow-[0_8px_24px_rgba(11,37,69,0.08)]">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-1.5 text-[14px] font-extrabold text-[#0B2545]">
-            <CircleDollarSign size={15} className="text-[#059669]" /> Fee Breakdown
+      {/* documents */}
+      {entry && (
+        <section data-testid="visa-docs-list" className="rounded-[20px] border border-white/70 bg-white/75 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_34px_rgba(11,37,69,0.1)] backdrop-blur-[22px]">
+          <h2 className="flex items-center gap-1.5 text-[13px] font-extrabold text-[#0B2545]">
+            <ListChecks size={15} className="text-[#006CE4]" /> Documents for this category
           </h2>
-          <label className="flex cursor-pointer items-center gap-1.5 text-[10px] font-bold text-[#0B2545]/70">
-            All-Inclusive Travel Bundle
-            <input
-              type="checkbox"
-              data-testid="visa-bundle-toggle"
-              checked={bundle}
-              onChange={(e) => setBundle(e.target.checked)}
-              className="h-4 w-4 accent-[#006CE4]"
-            />
-          </label>
-        </div>
-        <div className="mt-2.5 space-y-1.5">
-          {quote.lines.map((line) => (
-            <div key={line.label} className="flex items-center justify-between text-[11.5px]">
-              <span className="font-semibold text-[#0B2545]/75">
-                {line.label.includes('Government') ? (
-                  <Stamp size={11} className="mr-1 inline text-[#0B2545]/50" />
-                ) : (
-                  <Sparkles size={11} className="mr-1 inline text-[#F97316]" />
-                )}
-                {line.label}
-              </span>
-              <span className="font-bold tabular-nums text-[#0B2545]">{usd(line.amountUsd)}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-2 flex items-center justify-between border-t border-[#0B2545]/10 pt-2">
-          <span className="text-[12px] font-extrabold text-[#0B2545]">
-            {bundle ? 'Zero-Hassle All-Inclusive' : 'Visa + Concierge Service'}
-          </span>
-          <span className="text-[15px] font-extrabold tabular-nums text-[#059669]">{usd(quote.totalUsd)}</span>
-        </div>
-      </div>
+          <ul className="mt-2 space-y-1.5">
+            {entry.documents.map((doc) => (
+              <li key={doc} className="flex items-start gap-1.5 text-[11.5px] font-medium leading-snug text-[#0B2545]/80">
+                <FileCheck2 size={12} className="mt-[2px] shrink-0 text-[#059669]" /> {doc}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-      {/* ── Process timeline ────────────────────────────────── */}
-      <div data-testid="visa-timeline" className="rounded-[18px] border border-[#0B2545]/10 bg-white p-4 shadow-[0_8px_24px_rgba(11,37,69,0.08)]">
-        <h2 className="flex items-center gap-1.5 text-[14px] font-extrabold text-[#0B2545]">
-          <ListChecks size={15} className="text-[#006CE4]" /> How It Works
-        </h2>
-        <ol className="mt-3 space-y-0">
-          {[
-            {
-              icon: ScanLine,
-              title: 'Apply in minutes',
-              detail: 'Fill the Zero-Hassle application and upload your passport — or let our AI OCR fill it for you.',
-            },
-            {
-              icon: FileCheck2,
-              title: 'We prepare everything',
-              detail: bundle
-                ? 'Documents verified, translated, insurance, flight reservation, hotel plan and cover letter arranged.'
-                : 'Documents verified and your application package prepared by our visa team.',
-            },
-            {
-              icon: PlaneTakeoff,
-              title: `Submission & processing (${formatProcessing((rule ?? fallbackRule).processingHours)})`,
-              detail: 'We submit on your behalf — no embassy queues, no guesswork.',
-            },
-            {
-              icon: BadgeCheck,
-              title: `Visa delivered — get it by ${visaByDate((rule ?? fallbackRule).processingHours)}`,
-              detail: 'Your visa lands in your inbox and your BSS Global trip file.',
-            },
-          ].map(({ icon: Icon, title, detail }, i) => (
-            <li key={title} className="relative flex gap-3 pb-4 last:pb-0">
-              <div className="flex flex-col items-center">
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#006CE4]/12 text-[#006CE4]">
-                  <Icon size={15} strokeWidth={2.3} />
+      {/* steps */}
+      {entry && (
+        <section data-testid="visa-timeline" className="rounded-[20px] border border-white/70 bg-white/75 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_14px_34px_rgba(11,37,69,0.1)] backdrop-blur-[22px]">
+          <h2 className="flex items-center gap-1.5 text-[13px] font-extrabold text-[#0B2545]">
+            <Stamp size={15} className="text-[#7C5CFF]" /> How it runs
+          </h2>
+          <ol className="mt-2 space-y-2">
+            {entry.steps.map((step, index) => (
+              <li key={step} className="flex gap-2">
+                <span className="mt-[1px] grid h-[18px] w-[18px] shrink-0 place-items-center rounded-full bg-[#0B2545] text-[9.5px] font-extrabold text-white">
+                  {index + 1}
                 </span>
-                {i < 3 && <span className="mt-1 w-0.5 flex-1 rounded bg-[#0B2545]/10" />}
-              </div>
-              <div className="pt-0.5">
-                <div className="text-[12px] font-extrabold text-[#0B2545]">{title}</div>
-                <div className="mt-0.5 text-[10.5px] font-semibold leading-relaxed text-[#0B2545]/60">{detail}</div>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </div>
+                <span className="text-[11.5px] font-medium leading-snug text-[#0B2545]/80">{step}</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
 
-      {/* ── Required documents checklist ────────────────────── */}
-      <div data-testid="visa-docs-list" className="rounded-[18px] border border-[#0B2545]/10 bg-white p-4 shadow-[0_8px_24px_rgba(11,37,69,0.08)]">
-        <h2 className="flex items-center gap-1.5 text-[14px] font-extrabold text-[#0B2545]">
-          <ListChecks size={15} className="text-[#059669]" /> Required Documents
-          <span className="ml-auto rounded-full bg-[#F4F7FB] px-2 py-0.5 text-[9px] font-bold text-[#0B2545]/55">
-            {(rule ?? fallbackRule).requiredDocs.length} items
-          </span>
-        </h2>
-        <ul className="mt-2.5 space-y-1.5">
-          {(rule ?? fallbackRule).requiredDocs.map((doc) => (
-            <li key={doc} className="flex items-start gap-2 rounded-xl bg-[#F8FAFD] px-2.5 py-2 text-[11px] font-semibold text-[#0B2545]/80">
-              <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-[#059669]/15 text-[#059669]">
-                <Check size={10} strokeWidth={3} />
-              </span>
-              {doc}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {/* ── Country FAQs ────────────────────────────────────── */}
-      <div data-testid="visa-faq" className="rounded-[18px] border border-[#0B2545]/10 bg-white p-4 shadow-[0_8px_24px_rgba(11,37,69,0.08)]">
-        <h2 className="flex items-center gap-1.5 text-[14px] font-extrabold text-[#0B2545]">
-          <HelpCircle size={15} className="text-[#F97316]" /> {country.name} Visa FAQs
-        </h2>
-        <div className="mt-2 space-y-2.5">
-          {faqs.map((f) => (
-            <div key={f.q}>
-              <div className="text-[11.5px] font-extrabold text-[#0B2545]">{f.q}</div>
-              <div className="mt-0.5 text-[10.5px] font-semibold leading-relaxed text-[#0B2545]/65">{f.a}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ── CTA + concierge reassurance ─────────────────────── */}
-      <div className="rounded-[18px] border border-[#006CE4]/18 bg-gradient-to-br from-[#006CE4]/10 to-[#059669]/10 p-4">
+      {entry ? (
         <button
           type="button"
           data-testid="visa-apply-cta"
-          data-primary-cta="true"
-          onClick={() => onApply(country.iso2, (rule ?? fallbackRule).category)}
-          className="w-full rounded-full bg-[#006CE4] py-3 text-[13px] font-extrabold text-white shadow-[0_10px_26px_rgba(0,108,228,0.4)]"
+          onClick={() => onApply(country.iso2, PURPOSE_TO_RULE[entry.purpose])}
+          className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#006CE4] py-3 text-[12.5px] font-bold text-white shadow-[0_10px_24px_rgba(0,108,228,0.32)]"
         >
-          Start Zero-Hassle Application
+          Apply for {entry.code} <ArrowRight size={14} />
         </button>
-        <div className="mt-2 flex items-center justify-center gap-1.5 text-[10px] font-semibold text-[#0B2545]/65">
-          <LifeBuoy size={11} className="text-[#006CE4]" /> 24/7 concierge support · transparent fees · {approvalLabel(heroRule.approvalRate)}
-        </div>
-      </div>
+      ) : (
+        <p className="flex items-start gap-1.5 rounded-[16px] border border-[#0B2545]/10 bg-white/70 p-3 text-[11px] font-semibold text-[#0B2545]/70">
+          <ShieldCheck size={13} className="mt-[1px] shrink-0 text-[#059669]" />
+          We have not read this country's fees on the authority's page yet, so we will not quote a number. Ask the concierge
+          and we will confirm it from the official source before you pay anything.
+        </p>
+      )}
     </div>
   );
 }
