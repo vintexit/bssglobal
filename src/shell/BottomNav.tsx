@@ -81,7 +81,7 @@ export function BottomNav({
     <nav
       data-testid="bottom-nav"
       aria-label="Primary navigation"
-      className="fixed bottom-3 left-1/2 z-40 h-[62px] w-[calc(100%-24px)] max-w-[430px] -translate-x-1/2"
+      className="fixed bottom-3 left-1/2 z-40 h-[64px] w-[calc(100%-24px)] max-w-[430px] -translate-x-1/2"
     >
       <div className={`flex h-full items-center gap-0.5 rounded-[24px] border px-1.5 backdrop-blur-[8px] ${skin.navCapsule}`}>
         {items.map((item) => {
