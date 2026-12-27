@@ -100,10 +100,18 @@ function useDeskStats(gateway: ApiGateway) {
   const [destinations, setDestinations] = useState(() => activeDestinations());
   useEffect(() => subscribeQueue(() => setChecks(listRequests())), []);
   useEffect(() => subscribeDestinations(() => setDestinations(activeDestinations())), []);
-  const revenue = gateway.getRevenueSnapshot('today');
-  const handoffs = gateway.getVisibleHandoffTickets().filter((t) => t.status !== 'resolved');
-  const telemetry = gateway.getCallTelemetry();
-  const attendance = gateway.getAttendanceSummary();
+  // A role without a permission must see a quiet "restricted", never a crash.
+  const safe = <T,>(fn: () => T, fallback: T): T => {
+    try {
+      return fn();
+    } catch {
+      return fallback;
+    }
+  };
+  const revenue = safe(() => gateway.getRevenueSnapshot('today'), null);
+  const handoffs = safe(() => gateway.getVisibleHandoffTickets().filter((t) => t.status !== 'resolved'), []);
+  const telemetry = safe(() => gateway.getCallTelemetry(), { activeCalls: 0, capacity: 0, avgLatencyMs: 0 });
+  const attendance = safe(() => gateway.getAttendanceSummary(), { present: 0, total: 0 });
   return {
     revenue,
     pendingChecks: checks.filter((c) => !c.outcome).length,
@@ -133,7 +141,12 @@ export function AdminPortal({
   const inCockpit = section === 'cockpit';
 
   const kpis = [
-    { label: 'Revenue today', value: `$${Math.round(stats.revenue.grossRevenueUsd).toLocaleString('en-US')}`, sub: `${Math.round(stats.revenue.margin * 100)}% net margin`, tone: 'text-[#059669]' },
+    {
+      label: 'Revenue today',
+      value: stats.revenue ? `$${Math.round(stats.revenue.grossRevenueUsd).toLocaleString('en-US')}` : '—',
+      sub: stats.revenue ? `${Math.round(stats.revenue.margin * 100)}% net margin` : 'restricted for your role',
+      tone: stats.revenue ? 'text-[#059669]' : 'text-[#0B2545]/55',
+    },
     { label: 'Visa checks waiting', value: String(stats.pendingChecks), sub: stats.pendingChecks ? 'agent action needed' : 'queue is clear', tone: stats.pendingChecks ? 'text-[#C2560B]' : 'text-[#059669]' },
     { label: 'Open handoffs', value: String(stats.openHandoffs), sub: `${stats.telemetry.activeCalls}/${stats.telemetry.capacity} calls live`, tone: stats.openHandoffs ? 'text-[#C2560B]' : 'text-[#059669]' },
     { label: 'Live destinations', value: String(stats.destinations), sub: `${stats.attendance.present}/${stats.attendance.total} staff present`, tone: 'text-[#006CE4]' },

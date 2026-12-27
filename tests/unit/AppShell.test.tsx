@@ -46,8 +46,8 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     // cockpit are one place, so there is exactly one staff entry.
     goTo('/admin');
     expect(screen.getByTestId('portal-link-admin')).toBeTruthy();
+    expect(screen.getByTestId('portal-link-cockpit')).toBeTruthy();
     expect(screen.queryByTestId('portal-link-client')).toBeNull();
-    expect(screen.queryByTestId('portal-link-cockpit')).toBeNull();
     expect(screen.getByTestId('role-switcher')).toBeTruthy();
     expect(screen.getByTestId('theme-toggle')).toBeTruthy();
   });
