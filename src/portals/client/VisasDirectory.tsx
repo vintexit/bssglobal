@@ -10,7 +10,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
-import { Search, Timer } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { ApiGateway } from '@/services/apiGateway';
 import { useEcosystem } from '@/services/useEcosystem';
 import { getCitizenOf, rulesForPassport, saveCitizenOf } from '@/services/visaPolicy';
@@ -22,7 +22,6 @@ import {
   countrySlug,
   destinationImage,
   validityLabel,
-  visaByDate,
 } from '@/data/destinationArt';
 import { useMoney } from '@/services/currency';
 import { CurrencyPicker } from '@/shell/CurrencyPicker';
@@ -302,12 +301,8 @@ export function VisasDirectory({
                   <span className="absolute inset-0" style={{ background: countryTint(country.iso2) }} />
 
                   {/* flag-code chip (renders on every platform, unlike flag emoji) */}
-                  <span className="absolute left-2 top-2 flex items-center gap-1 rounded-full bg-white/92 px-2 py-[3px] text-[10px] font-extrabold tracking-wide text-[#0B2545] shadow-sm">
+                  <span className="absolute left-2 top-2 rounded-full bg-white/92 px-2 py-[3px] text-[10px] font-extrabold tracking-wide text-[#0B2545] shadow-sm">
                     {country.iso2}
-                    <span className="text-[8px] font-bold text-[#0B2545]/45">|</span>
-                    <span className="text-[8px] font-bold text-[#0B2545]/60">
-                      {CATEGORY_LABELS[rule.category].toUpperCase()}
-                    </span>
                   </span>
 
                   {/* country name + TYPE/VALID/FEES meta row */}
@@ -323,11 +318,6 @@ export function VisasDirectory({
                       <span>from {usd(rule.feeUsd)}</span>
                     </div>
                   </div>
-                </div>
-                {/* processing caption */}
-                <div className="mt-1 flex items-center gap-1 px-1 text-[10px] font-semibold text-[#0B2545]/65">
-                  <Timer size={11} className="text-[#006CE4]" />
-                  Visa by {visaByDate(rule.processingHours)}
                 </div>
               </button>
             );
