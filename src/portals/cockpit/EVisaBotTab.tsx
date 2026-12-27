@@ -59,7 +59,7 @@ export default function EVisaBotTab({ gateway }: { gateway: ApiGateway }) {
           Headless browser worker auto-fills the government form + uploads assets. It pauses at payment for your 1-click approval — or run fully autonomous.
         </p>
         <div className="mt-3 flex flex-wrap items-end gap-2">
-          <label className="text-[10px] text-white/60">
+          <label className="text-[11px] text-white/60">
             Destination
             <select value={iso2} onChange={(e) => setIso2(e.target.value)} data-testid="evisa-country" className="mt-1 h-11 rounded-xl border border-white/12 bg-white/8 px-2 text-[14px] text-white outline-none">
               <option value="AE">United Arab Emirates</option>
@@ -70,7 +70,7 @@ export default function EVisaBotTab({ gateway }: { gateway: ApiGateway }) {
               <option value="GB">United Kingdom (ETA)</option>
             </select>
           </label>
-          <label className="flex-1 text-[10px] text-white/60">
+          <label className="flex-1 text-[11px] text-white/60">
             Applicant
             <input value={applicant} onChange={(e) => setApplicant(e.target.value)} placeholder="Applicant full name" data-testid="evisa-applicant" className="mt-1 h-11 w-full rounded-xl border border-white/12 bg-white/8 px-3 text-[15px] text-white placeholder:text-white/35 outline-none" />
           </label>
@@ -86,16 +86,16 @@ export default function EVisaBotTab({ gateway }: { gateway: ApiGateway }) {
           <h4 className="text-[13px] font-semibold text-white">Live session log</h4>
           <div className="mt-2 max-h-[340px] space-y-1.5 overflow-y-auto rounded-2xl border border-white/10 bg-black/25 p-3" data-testid="evisa-log">
             {(active?.steps ?? []).map((step, i) => (
-              <p key={`${step.at}-${i}`} className="text-[11px] leading-relaxed text-white/75">
+              <p key={`${step.at}-${i}`} className="text-[12px] leading-relaxed text-white/75">
                 <span className="text-white/40">[{new Date(step.at).toLocaleTimeString()}]</span>{' '}
                 <span className="font-semibold text-white">{step.label}</span> — {step.detail}
               </p>
             ))}
-            {(!active || active.steps.length === 0) && <p className="text-[11px] text-white/40">No sessions yet — launch the bot to watch it work.</p>}
+            {(!active || active.steps.length === 0) && <p className="text-[12px] text-white/40">No sessions yet — launch the bot to watch it work.</p>}
           </div>
           {active && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
-              <span className={`rounded-md border px-2 py-1 text-[11px] font-semibold ${active.status === 'delivered' ? 'border-emerald-400/30 bg-emerald-500/12 text-emerald-200' : active.status === 'awaiting_approval' ? 'border-amber-400/30 bg-amber-500/12 text-amber-200' : 'border-sky-400/30 bg-sky-500/12 text-sky-200'}`} data-testid="evisa-status">
+              <span className={`rounded-md border px-2 py-1 text-[12px] font-semibold ${active.status === 'delivered' ? 'border-emerald-400/30 bg-emerald-500/12 text-emerald-200' : active.status === 'awaiting_approval' ? 'border-amber-400/30 bg-amber-500/12 text-amber-200' : 'border-sky-400/30 bg-sky-500/12 text-sky-200'}`} data-testid="evisa-status">
                 Status: {active.status.replace('_', ' ')}
               </span>
               {active.status === 'awaiting_approval' && (
@@ -156,7 +156,7 @@ export default function EVisaBotTab({ gateway }: { gateway: ApiGateway }) {
               </div>
             </div>
           </div>
-          <p className="mt-2 text-[10px] text-white/45">
+          <p className="mt-2 text-[11px] text-white/45">
             Demo preview simulates the worker viewport. Wire FastAPI <code>/evisa-bot/sessions</code> + Playwright screenshots for pixel-live frames.
           </p>
         </section>

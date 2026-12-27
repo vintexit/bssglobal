@@ -74,7 +74,7 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
       {/* Telemetry bar */}
       <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
         <div className="flex items-center justify-between gap-2">
-          <h2 className={`flex items-center gap-1.5 text-[14px] font-extrabold ${skin.heading}`}>
+          <h2 className={`flex items-center gap-1.5 text-[15px] font-extrabold ${skin.heading}`}>
             <Radio size={16} className="text-[#059669]" /> Live AI Call Center
           </h2>
           <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-bold ${skin.chipGreen}`}>
@@ -104,7 +104,7 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
 
       {/* Active call cards */}
       <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
-        <h2 className={`text-[11px] font-bold uppercase tracking-wide ${skin.muted}`}>Active Conversations</h2>
+        <h2 className={`text-[12px] font-bold uppercase tracking-wide ${skin.muted}`}>Active Conversations</h2>
         <div className="mt-2 space-y-2">
           {state.callLogs.map((call) => {
             const dept = departmentFor(call);
@@ -122,7 +122,7 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
               >
                 <div className="min-w-0">
                   <div className={`truncate text-[12px] font-bold ${skin.heading}`}>{call.callerName}</div>
-                  <div className={`truncate text-[10px] font-semibold ${skin.muted}`}>
+                  <div className={`truncate text-[11px] font-semibold ${skin.muted}`}>
                     {call.topic} · {call.callerPhone}
                   </div>
                 </div>
@@ -133,7 +133,7 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
                   <span className={`rounded-full px-2 py-0.5 text-[8.5px] font-bold ${skin.chipGreen}`}>
                     {call.status}
                   </span>
-                  <span className={`text-[10px] font-bold tabular-nums ${skin.body}`}>{mmss(call.durationSeconds)}</span>
+                  <span className={`text-[11px] font-bold tabular-nums ${skin.body}`}>{mmss(call.durationSeconds)}</span>
                 </div>
               </button>
             );
@@ -144,13 +144,13 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
       {/* Call history — every call, who dialled, why, how long, how it ended */}
       <section data-testid="call-history" className={`p-4 ${skin.card}`}>
         <div className="flex items-center justify-between gap-2">
-          <h2 className={`text-[11px] font-bold uppercase tracking-wide ${skin.muted}`}>
+          <h2 className={`text-[12px] font-bold uppercase tracking-wide ${skin.muted}`}>
             Call History
           </h2>
           <span className={`text-[9px] font-bold ${skin.muted}`}>{history.length} records</span>
         </div>
         {history.length === 0 && (
-          <p className={`mt-2 text-[11px] ${skin.muted}`}>No finished calls yet.</p>
+          <p className={`mt-2 text-[12px] ${skin.muted}`}>No finished calls yet.</p>
         )}
         <div className="mt-2 space-y-2">
           {history.map((call) => (
@@ -167,12 +167,12 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
                     </span>
                     <span className="truncate">{who(call)}</span>
                   </div>
-                  <div className={`mt-0.5 truncate text-[10px] font-semibold ${skin.muted}`}>
+                  <div className={`mt-0.5 truncate text-[11px] font-semibold ${skin.muted}`}>
                     {call.purpose || call.topic} · agent {call.agentName || call.agentId}
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <div className={`text-[10px] font-bold tabular-nums ${skin.body}`}>
+                  <div className={`text-[11px] font-bold tabular-nums ${skin.body}`}>
                     {mmss(call.durationSeconds)}
                   </div>
                   <div className={`text-[9px] font-semibold ${skin.muted}`}>{callWhen(call.startedAt)}</div>
@@ -180,7 +180,7 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
               </div>
 
               {call.outcome && (
-                <p className={`mt-1 line-clamp-2 text-[10px] leading-snug ${skin.body}`}>
+                <p className={`mt-1 line-clamp-2 text-[11px] leading-snug ${skin.body}`}>
                   Result: {call.outcome}
                 </p>
               )}
@@ -217,7 +217,7 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
             <div className="flex items-center justify-center gap-2 text-white">
               <PhoneCall size={15} className="text-[#4ADE9E]" />
               <span className="text-[12px] font-bold">{selected.topic}</span>
-              <span className="flex items-center gap-1 text-[10px] font-semibold text-white/70">
+              <span className="flex items-center gap-1 text-[11px] font-semibold text-white/70">
                 <Timer size={10} /> {mmss(selected.durationSeconds)}
               </span>
             </div>
@@ -284,13 +284,13 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
                     setWhisper('');
                     setNotice('Whispered to AI — injected into the live call.');
                   }}
-                  className="flex items-center gap-1 rounded-full bg-[#F97316] px-3.5 py-2 text-[11px] font-bold text-white"
+                  className="flex items-center gap-1 rounded-full bg-[#F97316] px-3.5 py-2 text-[12px] font-bold text-white"
                 >
                   <Mic size={12} /> Whisper
                 </button>
               </div>
             ) : (
-              <div className="flex items-center justify-center gap-1.5 rounded-full border border-[#0B2545]/12 bg-[#0B2545]/6 py-2 text-[10px] font-bold text-[#0B2545]/50">
+              <div className="flex items-center justify-center gap-1.5 rounded-full border border-[#0B2545]/12 bg-[#0B2545]/6 py-2 text-[11px] font-bold text-[#0B2545]/50">
                 <Lock size={11} /> Whisper to AI requires manager permissions
               </div>
             )}
@@ -308,7 +308,7 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
                 <UserCheck size={14} /> Warm Transfer to Me
               </button>
             ) : (
-              <div className="flex items-center justify-center gap-1.5 rounded-full border border-[#0B2545]/12 bg-[#0B2545]/6 py-2 text-[10px] font-bold text-[#0B2545]/50">
+              <div className="flex items-center justify-center gap-1.5 rounded-full border border-[#0B2545]/12 bg-[#0B2545]/6 py-2 text-[11px] font-bold text-[#0B2545]/50">
                 <Lock size={11} /> Warm transfer requires manager permissions
               </div>
             )}
@@ -316,14 +316,14 @@ export function CallsTab({ gateway, theme }: { gateway: ApiGateway; theme: Theme
             <button
               type="button"
               onClick={() => setSelectedId(null)}
-              className="flex w-full items-center justify-center gap-1.5 rounded-full border border-[#0B2545]/15 py-2 text-[11px] font-bold text-[#0B2545]/60"
+              className="flex w-full items-center justify-center gap-1.5 rounded-full border border-[#0B2545]/15 py-2 text-[12px] font-bold text-[#0B2545]/60"
             >
               <PhoneOff size={12} /> Close Call Sheet
             </button>
           </div>
 
           {notice && (
-            <div className="mt-2 rounded-xl bg-[#059669]/12 px-3 py-2 text-center text-[10px] font-bold text-[#059669]">
+            <div className="mt-2 rounded-xl bg-[#059669]/12 px-3 py-2 text-center text-[11px] font-bold text-[#059669]">
               {notice}
             </div>
           )}
