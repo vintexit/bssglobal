@@ -16,7 +16,6 @@
 
 import {
   FIXTURE_APPLICATIONS,
-  FIXTURE_ATTENDANCE_SUMMARY,
   FIXTURE_CALL_LOGS,
   FIXTURE_CALL_TELEMETRY,
   FIXTURE_COUNTRIES,
@@ -106,6 +105,9 @@ async function liveAuthToken(): Promise<string> {
 
 /** True when the frontend is wired to the live FastAPI backend. */
 export const isLiveApiMode = API_BASE_URL.length > 0;
+
+/** Live builds read the database; demo builds keep a local seed. */
+const LIVE = isLiveApiMode;
 
 // ── Live API error surfacing ─────────────────────────────────
 // In live mode a failed backend call is NEVER silent: the error is
@@ -376,29 +378,29 @@ export class ApiGateway {
         },
         theme: 'light',
       },
-      users: [...FIXTURE_USERS],
-      staffAttendance: [...FIXTURE_STAFF_ATTENDANCE],
+      users: LIVE ? [] : [...FIXTURE_USERS],
+      staffAttendance: LIVE ? [] : [...FIXTURE_STAFF_ATTENDANCE],
       countries: [...FIXTURE_COUNTRIES],
-      applications: [...FIXTURE_APPLICATIONS],
+      applications: LIVE ? [] : [...FIXTURE_APPLICATIONS],
       fulfillmentAssets: [],
-      voiceAgents: [...FIXTURE_VOICE_AGENTS],
-      callLogs: [...FIXTURE_CALL_LOGS],
-      handoffTickets: [...FIXTURE_HANDOFF_TICKETS],
-      officeConsultations: [...FIXTURE_OFFICE_CONSULTATIONS],
+      voiceAgents: LIVE ? [] : [...FIXTURE_VOICE_AGENTS],
+      callLogs: LIVE ? [] : [...FIXTURE_CALL_LOGS],
+      handoffTickets: LIVE ? [] : [...FIXTURE_HANDOFF_TICKETS],
+      officeConsultations: LIVE ? [] : [...FIXTURE_OFFICE_CONSULTATIONS],
       newOrderRevenueUsd: 0,
       // Seeded in-flight trips occupy BSS-90421..BSS-90422 — new orders continue after them.
-      orderSequence: FIXTURE_APPLICATIONS.length,
+      orderSequence: LIVE ? 0 : FIXTURE_APPLICATIONS.length,
       permissionOverrides: {},
       visaLawsSyncedAt: null,
       vaultDocuments: [],
       refusalAnalyses: [],
       evisaSessions: [],
-      employers: [...FIXTURE_EMPLOYERS],
-      fileCases: [...FIXTURE_FILE_CASES],
-      installments: [...FIXTURE_INSTALLMENTS],
-      renewals: [...FIXTURE_RENEWALS],
-      inboxThreads: [...FIXTURE_INBOX],
-      auditLog: [...FIXTURE_AUDIT],
+      employers: LIVE ? [] : [...FIXTURE_EMPLOYERS],
+      fileCases: LIVE ? [] : [...FIXTURE_FILE_CASES],
+      installments: LIVE ? [] : [...FIXTURE_INSTALLMENTS],
+      renewals: LIVE ? [] : [...FIXTURE_RENEWALS],
+      inboxThreads: LIVE ? [] : [...FIXTURE_INBOX],
+      auditLog: LIVE ? [] : [...FIXTURE_AUDIT],
       ...initial,
     };
   }
@@ -427,8 +429,19 @@ export class ApiGateway {
 
   private get activeUser(): AppUser {
     const user = this.state.users.find((u) => u.id === this.state.session.activeUserId);
-    if (!user) throw new Error(`Unknown active user: ${this.state.session.activeUserId}`);
-    return user;
+    if (user) return user;
+    // No staff directory yet (fresh install): the signed-in session decides the
+    // role. Nothing is invented here — no name, no email, no fake colleague.
+    const role = this.state.session.activeRole;
+    return {
+      id: 'staff-self',
+      fullName: 'Signed-in staff',
+      email: '',
+      role,
+      department: role === 'work_permit_b2b' ? 'work_permit_b2b' : 'management',
+      avatarColor: '#0B2545',
+      createdAt: this.state.session.activeUserId,
+    };
   }
 
   getActiveUser = (): AppUser => this.activeUser;
@@ -436,7 +449,7 @@ export class ApiGateway {
   /** Effective permissions of any user (role + live grant/revoke overrides). */
   getUserPermissions(userId: string): Permission[] {
     const user = this.state.users.find((u) => u.id === userId);
-    if (!user) throw new Error(`Unknown user: ${userId}`);
+    if (!user) return [...ROLE_PERMISSIONS[this.state.session.activeRole]];
     const effective = new Set<Permission>(ROLE_PERMISSIONS[user.role]);
     const overrides = this.state.permissionOverrides[userId];
     if (overrides) {
@@ -478,11 +491,21 @@ export class ApiGateway {
   }
 
   getAttendanceSummary(): { present: number; total: number } {
-    return { ...FIXTURE_ATTENDANCE_SUMMARY };
+    const rows = this.state.staffAttendance;
+    return {
+      present: rows.filter((r) => r.status === 'present' || r.status === 'late').length,
+      total: rows.length,
+    };
   }
 
   getCallTelemetry(): { activeCalls: number; capacity: number; avgLatencyMs: number } {
-    return { ...FIXTURE_CALL_TELEMETRY };
+    const live = this.state.callLogs.filter((c) => c.status === 'active' || c.status === 'ringing' || c.status === 'on_hold');
+    const measured = live.filter((c) => typeof c.latencyMs === 'number');
+    return {
+      activeCalls: live.length,
+      capacity: LIVE ? 0 : FIXTURE_CALL_TELEMETRY.capacity,
+      avgLatencyMs: measured.length ? Math.round(measured.reduce((sum, c) => sum + (c.latencyMs ?? 0), 0) / measured.length) : 0,
+    };
   }
 
   getCountry(iso2: string): Country {
@@ -846,7 +869,11 @@ export class ApiGateway {
     const mayListenLive = this.canHydrate('listen_live');
     const maySeeFinancials = this.canHydrate('view_financials');
     const skip = <T,>(): Promise<T | null> => Promise.resolve(null);
-    const [applications, tickets, agents, calls, consultations, revToday, revWeek, revMonth] =
+    const mayManageStaff = this.canHydrate('manage_staff_access');
+    const [
+      applications, tickets, agents, calls, consultations, revToday, revWeek, revMonth,
+      users, attendance, audit, employers, installments, files, inbox,
+    ] =
       await Promise.all([
         liveFetchJson<Application[]>('/applications/orders'),
         maySeeHandoffs ? liveFetchJson<HandoffTicket[]>('/handoffs') : skip<HandoffTicket[]>(),
@@ -856,6 +883,13 @@ export class ApiGateway {
         maySeeFinancials ? liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=today') : skip<RevenueSnapshot>(),
         maySeeFinancials ? liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=week') : skip<RevenueSnapshot>(),
         maySeeFinancials ? liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=month') : skip<RevenueSnapshot>(),
+        mayManageStaff ? liveFetchJson<AppUser[]>('/admin/users') : skip<AppUser[]>(),
+        liveFetchJson<StaffAttendanceRecord[]>('/admin/staff/attendance'),
+        mayManageStaff ? liveFetchJson<AuditLogEntry[]>('/admin/audit-log') : skip<AuditLogEntry[]>(),
+        liveFetchJson<B2BEmployer[]>('/b2b/employers'),
+        maySeeFinancials ? liveFetchJson<InstallmentPlan[]>('/b2b/installments') : skip<InstallmentPlan[]>(),
+        liveFetchJson<OfficeFileCase[]>('/files'),
+        liveFetchJson<InboxThread[]>('/inbox'),
       ]);
     const patch: Partial<EcosystemState> = {};
     if (applications) patch.applications = applications;
@@ -863,6 +897,15 @@ export class ApiGateway {
     if (agents) patch.voiceAgents = agents;
     if (calls) patch.callLogs = calls;
     if (consultations) patch.officeConsultations = consultations;
+    // Everything else the admin reads is the database too — an empty array is a
+    // real answer ("nothing here yet"), never a reason to show invented rows.
+    if (Array.isArray(users)) patch.users = users;
+    if (Array.isArray(attendance)) patch.staffAttendance = attendance;
+    if (Array.isArray(audit)) patch.auditLog = audit;
+    if (Array.isArray(employers)) patch.employers = employers;
+    if (Array.isArray(installments)) patch.installments = installments;
+    if (Array.isArray(files)) patch.fileCases = files;
+    if (Array.isArray(inbox)) patch.inboxThreads = inbox;
     if (Object.keys(patch).length > 0) this.update(patch);
     const liveRevenue: Partial<Record<RevenuePeriod, RevenueSnapshot>> = {};
     if (revToday) liveRevenue.today = revToday;
