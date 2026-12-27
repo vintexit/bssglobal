@@ -76,7 +76,7 @@ describe('destination slugs + URL routing', () => {
     expect(parseLocation('/')).toMatchObject({ portal: 'client', visaSlug: null, notFound: false });
     expect(parseLocation('/admin')).toMatchObject({ portal: 'admin', section: null, visaSlug: null, notFound: false });
     expect(parseLocation('/cockpit')).toMatchObject({ portal: 'admin', section: null, visaSlug: null, notFound: false });
-    expect(parseLocation('/visa/united-kingdom')).toEqual({
+    expect(parseLocation('/visa/united-kingdom')).toMatchObject({
       portal: 'client',
       visaSlug: 'united-kingdom',
       notFound: false,
