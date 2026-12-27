@@ -38,7 +38,39 @@ import InboxDrawer from '@/portals/shared/InboxDrawer';
 
 const COCKPIT_SECTIONS = ['calls', 'handoffs', 'evisa', 'desk', 'studio'];
 
+
+/** What a section shows before the database has anything for it. */
+function nothingYet(id: string, gateway: ApiGateway): { title: string; hint: string } | null {
+  const st = gateway.getState();
+  switch (id) {
+    case 'files':
+      return st.fileCases.length ? null : { title: 'No client files yet', hint: 'A file is created the moment a client order is paid, and every upload lands in the vault beside it.' };
+    case 'installments':
+      return st.installments.length ? null : { title: 'No installment plans yet', hint: 'Plans appear when a file is opened with the 30 / 40 / 30 schedule.' };
+    case 'b2b':
+      return st.employers.length ? null : { title: 'No employer accounts yet', hint: 'Add the first employer with its quota, then batches and commission follow.' };
+    case 'radar':
+      return st.renewals.length ? null : { title: 'Nothing expiring yet', hint: 'Visas and permits show up here once a file has a validity date.' };
+    case 'staff':
+      return st.staffAttendance.length || st.users.length ? null : { title: 'No staff records yet', hint: 'The directory fills from the backend as staff sign in; permissions stay with the role.' };
+    case 'audit':
+      return st.auditLog.length ? null : { title: 'No audit entries yet', hint: 'Every sensitive action writes a row here with who did it and when.' };
+    case 'calls':
+      return st.callLogs.length ? null : { title: 'No calls yet', hint: 'Inbound and outbound calls appear here with their transcript and recording.' };
+    case 'handoffs':
+      return st.handoffTickets.length ? null : { title: 'No handoffs waiting', hint: 'The AI agents escalate here the moment a client needs a human.' };
+    case 'desk':
+      return st.officeConsultations.length ? null : { title: 'No walk-ins or appointments yet', hint: 'QR check-ins and booked consultations land here for the day.' };
+    case 'evisa':
+      return st.evisaSessions.length ? null : { title: 'No bot sessions yet', hint: 'A session starts when a check is queued on an official portal.' };
+    default:
+      return null;
+  }
+}
+
 function SectionBody({ id, gateway, theme }: { id: string; gateway: ApiGateway; theme: Theme }) {
+  const nothing = nothingYet(id, gateway);
+  const body = (() => {
   switch (id) {
     case 'dashboard':
       return (
@@ -97,6 +129,19 @@ function SectionBody({ id, gateway, theme }: { id: string; gateway: ApiGateway; 
     default:
       return null;
   }
+  })();
+
+  return (
+    <>
+      {nothing && (
+        <div data-testid="admin-nothing-yet" className={`${glassSkin(theme).panel} px-3.5 py-3`}>
+          <p className="text-[12.5px] font-extrabold">{nothing.title}</p>
+          <p className={`mt-0.5 text-[11px] font-semibold leading-relaxed ${glassSkin(theme).muted}`}>{nothing.hint}</p>
+        </div>
+      )}
+      {body}
+    </>
+  );
 }
 
 function useDeskStats(gateway: ApiGateway) {
