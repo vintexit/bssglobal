@@ -183,12 +183,20 @@ export function AdminPortal({
                 <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-[12px] ${inCockpit ? 'bg-[#7C5CFF]' : 'bg-[#0B2545]'} text-white`}>
                   {current ? <current.icon size={16} /> : <Headphones size={16} />}
                 </span>
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <h1 className={`text-[17px] font-extrabold leading-tight ${skin.heading}`}>{current ? current.label : 'Cockpit'}</h1>
                   <p className={`mt-0.5 text-[11.5px] font-medium leading-snug ${skin.muted}`}>
                     {current ? current.blurb : 'Live calls, hand-offs, the e-Visa bot, the skill studio and the office desk.'}
                   </p>
                 </div>
+                <button
+                  type="button"
+                  data-testid="admin-inbox-btn"
+                  onClick={() => setInboxOpen(true)}
+                  className={`shrink-0 self-start rounded-full px-2.5 py-1.5 text-[11px] font-extrabold ${skin.btnGhost}`}
+                >
+                  Inbox
+                </button>
               </div>
             </header>
 
@@ -247,13 +255,23 @@ export function AdminPortal({
                     {ADMIN_SECTIONS.length} sections, each its own page. Pick a number to act on.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onOpenSection('cockpit')}
-                  className="flex shrink-0 items-center gap-1 rounded-full bg-[#7C5CFF] px-2.5 py-1.5 text-[11px] font-extrabold text-white"
-                >
-                  <Headphones size={12} /> Cockpit
-                </button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    data-testid="admin-inbox-btn"
+                    onClick={() => setInboxOpen(true)}
+                    className={`rounded-full px-2.5 py-1.5 text-[11px] font-extrabold ${skin.btnGhost}`}
+                  >
+                    Inbox
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onOpenSection('cockpit')}
+                    className="flex items-center gap-1 rounded-full bg-[#7C5CFF] px-2.5 py-1.5 text-[11px] font-extrabold text-white"
+                  >
+                    <Headphones size={12} /> Cockpit
+                  </button>
+                </div>
               </div>
             </header>
 
@@ -320,14 +338,6 @@ export function AdminPortal({
         )}
       </div>
 
-      <button
-        type="button"
-        data-testid="admin-inbox-btn"
-        onClick={() => setInboxOpen(true)}
-        className="fixed bottom-[92px] right-3 z-40 rounded-full bg-[#7C5CFF] px-4 py-2.5 text-[12px] font-bold text-white shadow-[0_12px_32px_rgba(124,92,255,0.4)]"
-      >
-        Inbox
-      </button>
       <InboxDrawer gateway={gateway} open={inboxOpen} onClose={() => setInboxOpen(false)} />
     </div>
   );
