@@ -35,9 +35,9 @@ for (const viewport of VIEWPORTS) {
     test('responsive directory grid: real rows, compact cards, paginated', async ({ page }) => {
       await page.goto('/');
       await page.getByTestId('nav-item-visas').click();
-      await expect(page.getByTestId('country-card').first()).toBeVisible();
+      await expect(page.getByTestId('home-country-card').first()).toBeVisible();
 
-      const cardBoxes = await page.getByTestId('country-card').evaluateAll((cards) =>
+      const cardBoxes = await page.getByTestId('home-country-card').evaluateAll((cards) =>
         cards.slice(0, 8).map((card) => {
           const r = card.getBoundingClientRect();
           return { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) };
@@ -96,7 +96,7 @@ for (const viewport of VIEWPORTS) {
     test('tab switch always resets the scroll position to 0', async ({ page }) => {
       await page.goto('/');
       await page.getByTestId('nav-item-visas').click();
-      await expect(page.getByTestId('country-card').first()).toBeVisible();
+      await expect(page.getByTestId('home-country-card').first()).toBeVisible();
 
       const scroller = page.getByTestId('scroll-viewport');
       await scroller.evaluate((el) => el.scrollTo(0, el.scrollHeight));
@@ -123,7 +123,7 @@ for (const viewport of VIEWPORTS) {
       // Country page apply CTA
       await page.getByTestId('nav-item-visas').click();
       await page.getByTestId('visas-search').fill('france');
-      await page.getByTestId('country-card').first().click();
+      await page.getByTestId('home-country-card').first().click();
       await expect(page.getByTestId('visa-apply-cta')).toBeVisible();
       await page.getByTestId('visa-apply-cta').scrollIntoViewIfNeeded();
       await page.waitForTimeout(350);
