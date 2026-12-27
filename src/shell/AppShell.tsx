@@ -176,7 +176,10 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
 
       {/* Zone 3 — floating bottom capsule with water-drop lens */}
       {/* Live API failure toast — errors never pass silently */}
-      {apiError && <Toast message={`Live API error — ${apiError}`} tone="coral" />}
+      {/* Staff-only: a public visitor must never see backend plumbing. */}
+      {apiError && activePortal !== 'client' && (
+        <Toast message={`Live API error — ${apiError}`} tone="coral" />
+      )}
 
       <BottomNav
         portal={activePortal}

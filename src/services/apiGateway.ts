@@ -125,7 +125,7 @@ function reportApiError(message: string): void {
   }
 }
 
-async function liveFetchJson<T>(path: string, init?: RequestInit): Promise<T | null> {
+async function liveFetchJson<T>(path: string, init?: RequestInit, attempt = 0): Promise<T | null> {
   if (!isLiveApiMode) return null;
   try {
     const headers: Record<string, string> = {
@@ -134,7 +134,11 @@ async function liveFetchJson<T>(path: string, init?: RequestInit): Promise<T | n
     };
     const token = await liveAuthToken();
     if (token) headers.Authorization = `Bearer ${token}`;
-    const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+    // A free-tier backend sleeps when idle: the first call can take a minute.
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 45_000);
+    const res = await fetch(`${API_BASE_URL}${path}`, { ...init, headers, signal: abort.signal });
+    clearTimeout(timer);
     if (!res.ok) {
       // 401/403 are expected for endpoints the current role may not use; the
       // caller gates those by permission, so log for diagnostics instead of
@@ -148,6 +152,11 @@ async function liveFetchJson<T>(path: string, init?: RequestInit): Promise<T | n
     }
     return (await res.json()) as T;
   } catch {
+    // One quiet retry: waking a sleeping backend is not a site error.
+    if (attempt < 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5_000));
+      return liveFetchJson<T>(path, init, attempt + 1);
+    }
     reportApiError(`Live API unreachable on ${init?.method ?? 'GET'} ${path} — check VITE_API_BASE_URL / CORS`);
     return null;
   }
@@ -841,7 +850,7 @@ export class ApiGateway {
       await Promise.all([
         liveFetchJson<Application[]>('/applications/orders'),
         maySeeHandoffs ? liveFetchJson<HandoffTicket[]>('/handoffs') : skip<HandoffTicket[]>(),
-        liveFetchJson<AiVoiceAgent[]>('/voice-swarm/agents'),
+        mayListenLive ? liveFetchJson<AiVoiceAgent[]>('/voice-swarm/agents') : skip<AiVoiceAgent[]>(),
         mayListenLive ? liveFetchJson<VoiceCallLog[]>('/voice-swarm/calls') : skip<VoiceCallLog[]>(),
         liveFetchJson<OfficeConsultation[]>('/applications/consultations'),
         maySeeFinancials ? liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=today') : skip<RevenueSnapshot>(),
