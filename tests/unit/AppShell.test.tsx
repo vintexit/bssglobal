@@ -86,7 +86,7 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     expect(window.location.pathname).toBe('/admin');
     expect(screen.getByTestId('admin-overview')).toBeTruthy();
     expect(screen.queryByTestId('portal-link-client')).toBeNull();
-    expect(screen.queryByTestId('portal-link-cockpit')).toBeNull();
+    expect(screen.getByTestId('portal-link-cockpit')).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('admin-card-dashboard'));
     expect(window.location.pathname).toBe('/admin/dashboard');
