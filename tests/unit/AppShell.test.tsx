@@ -40,7 +40,6 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     expect(screen.queryByTestId('role-switcher')).toBeNull();
     expect(screen.queryByTestId('theme-toggle')).toBeNull();
     expect(screen.queryByTestId('portal-link-admin')).toBeNull();
-    expect(screen.queryByTestId('portal-link-cockpit')).toBeNull();
 
     // Staff tools appear only on the staff portal (separate URL). Admin and
     // cockpit are one place, so there is exactly one staff entry.

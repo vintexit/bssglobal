@@ -2,15 +2,21 @@
 /** The admin portal must read like a control center: KPIs, actions, a rail. */
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AppShell } from '@/shell/AppShell';
 import { createEcosystem } from '@/services/apiGateway';
 
 afterEach(cleanup);
 
+// Same demo session the shell tests use, so the staff gate stays out of the way.
+beforeEach(() => {
+  window.history.replaceState({}, '', '/');
+  window.sessionStorage.setItem('bssglobal.demo', '1');
+});
+
 function goTo(path: string) {
   window.history.pushState({}, '', path);
-  window.dispatchEvent(new PopStateEvent('popstate'));
+  fireEvent.popState(window);
 }
 
 describe('admin control center', () => {
