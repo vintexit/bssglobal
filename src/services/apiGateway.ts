@@ -872,7 +872,7 @@ export class ApiGateway {
     const mayManageStaff = this.canHydrate('manage_staff_access');
     const [
       applications, tickets, agents, calls, consultations, revToday, revWeek, revMonth,
-      users, attendance, employers, installments, files,
+      users, attendance, employers, files,
     ] =
       await Promise.all([
         liveFetchJson<Application[]>('/applications/orders'),
@@ -886,7 +886,6 @@ export class ApiGateway {
         mayManageStaff ? liveFetchJson<AppUser[]>('/admin/users') : skip<AppUser[]>(),
         liveFetchJson<StaffAttendanceRecord[]>('/admin/staff/attendance'),
         liveFetchJson<B2BEmployer[]>('/b2b/employers'),
-        maySeeFinancials ? liveFetchJson<InstallmentPlan[]>('/b2b/installments') : skip<InstallmentPlan[]>(),
         liveFetchJson<OfficeFileCase[]>('/files'),
       ]);
     const patch: Partial<EcosystemState> = {};
@@ -900,7 +899,6 @@ export class ApiGateway {
     if (Array.isArray(users)) patch.users = users;
     if (Array.isArray(attendance)) patch.staffAttendance = attendance;
     if (Array.isArray(employers)) patch.employers = employers;
-    if (Array.isArray(installments)) patch.installments = installments;
     if (Array.isArray(files)) patch.fileCases = files;
     if (Object.keys(patch).length > 0) this.update(patch);
     const liveRevenue: Partial<Record<RevenuePeriod, RevenueSnapshot>> = {};
