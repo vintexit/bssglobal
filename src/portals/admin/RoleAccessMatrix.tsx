@@ -34,7 +34,7 @@ export function RoleAccessMatrix({ gateway, theme }: { gateway: ApiGateway; them
   return (
     <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
       <div className="flex items-center justify-between gap-2">
-        <h2 className={`flex items-center gap-1.5 text-[14px] font-extrabold ${skin.heading}`}>
+        <h2 className={`flex items-center gap-1.5 text-[15px] font-extrabold ${skin.heading}`}>
           <UserCog size={16} className="text-[#006CE4]" /> Role Access Matrix
         </h2>
         <span className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-bold ${canManage ? skin.chipGreen : skin.chipCoral}`}>
@@ -42,7 +42,7 @@ export function RoleAccessMatrix({ gateway, theme }: { gateway: ApiGateway; them
           {canManage ? 'Live editing' : 'Read-only for your role'}
         </span>
       </div>
-      <p className={`mt-0.5 text-[10px] font-semibold ${skin.muted}`}>
+      <p className={`mt-0.5 text-[11px] font-semibold ${skin.muted}`}>
         Grant or revoke AI permissions per staff member — applied instantly across all portals.
       </p>
 
@@ -59,7 +59,7 @@ export function RoleAccessMatrix({ gateway, theme }: { gateway: ApiGateway; them
                   {user.fullName.split(' ').map((part) => part[0]).join('').slice(0, 2)}
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className={`truncate text-[11px] font-bold ${skin.heading}`}>{user.fullName}</div>
+                  <div className={`truncate text-[12px] font-bold ${skin.heading}`}>{user.fullName}</div>
                   <div className={`text-[8.5px] font-semibold ${skin.muted}`}>{ROLE_LABELS[user.role]}</div>
                 </div>
               </div>

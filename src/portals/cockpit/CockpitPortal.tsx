@@ -43,7 +43,7 @@ export function CockpitPortal({
           {/* Module C operational board — file lifecycle, B2B ledger, accounting, radar */}
           <section data-testid="cockpit-ops-board">
             <h2 className="text-[15px] font-bold text-white">Agency Operations Board</h2>
-            <p className="mt-0.5 text-[11px] text-white/55">
+            <p className="mt-0.5 text-[12px] text-white/55">
               File lifecycle with SLA alerts · B2B ledger · 30/40/30 installments · renewal radar · audit trail.
             </p>
             <div className="mt-3 space-y-4">

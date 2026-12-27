@@ -48,11 +48,11 @@ export function FilesBoard({ gateway }: { gateway: ApiGateway }) {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-[13px] font-semibold text-white">{c.clientName}</p>
-                <p className="text-[11px] text-white/55">
+                <p className="text-[12px] text-white/55">
                   {c.applicationId} · <span data-testid={`file-phone-${c.id}`}>{gateway.phoneForActiveRole(c.clientPhone)}</span> · Officer: {officerName(c.assignedOfficerUserId)}
                 </p>
               </div>
-              <span className={`rounded-md border px-1.5 py-0.5 text-[10px] ${sla.tone}`} data-testid={`file-sla-${c.id}`}>{sla.label}</span>
+              <span className={`rounded-md border px-1.5 py-0.5 text-[11px] ${sla.tone}`} data-testid={`file-sla-${c.id}`}>{sla.label}</span>
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {FILE_STAGES.map((st) => (
@@ -79,7 +79,7 @@ export function FilesBoard({ gateway }: { gateway: ApiGateway }) {
                   <option key={st} value={st}>{STAGE_LABELS[st]}</option>
                 ))}
               </select>
-              <span className="text-[10px] text-white/45">updated {new Date(c.updatedAt).toLocaleDateString()}</span>
+              <span className="text-[11px] text-white/45">updated {new Date(c.updatedAt).toLocaleDateString()}</span>
             </div>
           </div>
         );
@@ -102,9 +102,9 @@ export function B2BPanel({ gateway }: { gateway: ApiGateway }) {
             <div className="flex items-start justify-between gap-2">
               <div>
                 <p className="text-[13px] font-semibold text-white">{e.name}</p>
-                <p className="text-[11px] text-white/55">{e.sector} · {e.country}</p>
+                <p className="text-[12px] text-white/55">{e.sector} · {e.country}</p>
               </div>
-              <span className={`rounded-md border px-1.5 py-0.5 text-[10px] ${e.status === 'active' ? 'border-emerald-400/30 bg-emerald-500/12 text-emerald-200' : 'border-white/12 bg-white/8 text-white/60'}`}>
+              <span className={`rounded-md border px-1.5 py-0.5 text-[11px] ${e.status === 'active' ? 'border-emerald-400/30 bg-emerald-500/12 text-emerald-200' : 'border-white/12 bg-white/8 text-white/60'}`}>
                 {e.status}
               </span>
             </div>
@@ -134,7 +134,7 @@ export function B2BPanel({ gateway }: { gateway: ApiGateway }) {
                   gateway.assignEmployerBatch(e.id, 5);
                   refresh();
                 }}
-                className="rounded-lg border border-white/12 bg-white/8 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-white/14"
+                className="rounded-lg border border-white/12 bg-white/8 px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-white/14"
               >
                 + Assign batch (5)
               </button>
@@ -145,7 +145,7 @@ export function B2BPanel({ gateway }: { gateway: ApiGateway }) {
                   gateway.setEmployerDemandLetter(e.id, e.demandLetter === 'received' ? 'expired' : 'received');
                   refresh();
                 }}
-                className="rounded-lg border border-white/12 bg-white/8 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-white/14"
+                className="rounded-lg border border-white/12 bg-white/8 px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-white/14"
               >
                 Toggle demand letter
               </button>
@@ -156,7 +156,7 @@ export function B2BPanel({ gateway }: { gateway: ApiGateway }) {
                   gateway.settleEmployerPayment(e.id, 1000);
                   refresh();
                 }}
-                className="rounded-lg border border-white/12 bg-white/8 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-white/14"
+                className="rounded-lg border border-white/12 bg-white/8 px-2.5 py-1.5 text-[12px] font-semibold text-white hover:bg-white/14"
               >
                 Settle $1,000
               </button>
@@ -180,7 +180,7 @@ export function InstallmentsPanel({ gateway }: { gateway: ApiGateway }) {
           <div className="flex items-center justify-between">
             <div>
               <p className="text-[13px] font-semibold text-white">{p.clientName}</p>
-              <p className="text-[11px] text-white/55">{p.applicationId} · total ${p.totalUsd.toLocaleString()}</p>
+              <p className="text-[12px] text-white/55">{p.applicationId} · total ${p.totalUsd.toLocaleString()}</p>
             </div>
             <button
               type="button"
@@ -189,7 +189,7 @@ export function InstallmentsPanel({ gateway }: { gateway: ApiGateway }) {
                 gateway.sendTaniaReminder(p.id);
                 refresh();
               }}
-              className="rounded-lg border border-[#7C5CFF]/40 bg-[#7C5CFF]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#D6CEFF] hover:bg-[#7C5CFF]/25"
+              className="rounded-lg border border-[#7C5CFF]/40 bg-[#7C5CFF]/15 px-2.5 py-1.5 text-[12px] font-semibold text-[#D6CEFF] hover:bg-[#7C5CFF]/25"
             >
               📞 TANIA reminder {p.remindersSent > 0 ? `(${p.remindersSent})` : ''}
             </button>
@@ -212,7 +212,7 @@ export function InstallmentsPanel({ gateway }: { gateway: ApiGateway }) {
                         refresh();
                       }
                     }}
-                    className={`mt-1 w-full rounded-lg border px-1.5 py-1.5 text-[10px] font-semibold ${
+                    className={`mt-1 w-full rounded-lg border px-1.5 py-1.5 text-[11px] font-semibold ${
                       s.paidAt
                         ? 'border-emerald-400/30 bg-emerald-500/12 text-emerald-200'
                         : overdue
@@ -237,7 +237,7 @@ export function VaultDocsPanel({ gateway }: { gateway: ApiGateway }) {
   const docs = gateway.getState().vaultDocuments;
   return (
     <div className="space-y-1.5" data-testid="vault-docs-panel">
-      {docs.length === 0 && <p className="text-[11px] text-white/45">No uploads yet — client uploads appear here instantly.</p>}
+      {docs.length === 0 && <p className="text-[12px] text-white/45">No uploads yet — client uploads appear here instantly.</p>}
       {docs.map((d) => (
         <div key={d.id} className="flex items-center gap-2.5 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2" data-testid={`vault-doc-${d.id}`}>
           <div className="grid h-9 w-8 shrink-0 place-items-center overflow-hidden rounded-md border border-white/12 bg-white/8 text-[8.5px] text-white/60">
@@ -248,7 +248,7 @@ export function VaultDocsPanel({ gateway }: { gateway: ApiGateway }) {
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] font-semibold text-white">{d.fileName}</p>
+            <p className="truncate text-[12px] font-semibold text-white">{d.fileName}</p>
             <p className="truncate text-[9.5px] text-white/50">{d.kind.replace('_', ' ')} · {(d.fileSize / 1024).toFixed(0)} KB</p>
           </div>
           <span className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[9px] ${d.screening.passed ? 'border-emerald-400/30 bg-emerald-500/12 text-emerald-200' : 'border-rose-400/30 bg-rose-500/12 text-rose-200'}`}>
@@ -268,7 +268,7 @@ export function AuditTrailPanel({ gateway }: { gateway: ApiGateway }) {
       {entries.map((e) => (
         <div key={e.id} className="rounded-xl border border-white/10 bg-white/[0.05] px-3 py-2">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-white">{e.action}</span>
+            <span className="text-[12px] font-semibold text-white">{e.action}</span>
             <span className="text-[9.5px] text-white/45">{new Date(e.at).toLocaleString()}</span>
           </div>
           <p className="mt-0.5 text-[10.5px] text-white/65">
@@ -276,7 +276,7 @@ export function AuditTrailPanel({ gateway }: { gateway: ApiGateway }) {
           </p>
         </div>
       ))}
-      {entries.length === 0 && <p className="text-[11px] text-white/45">No audit entries yet.</p>}
+      {entries.length === 0 && <p className="text-[12px] text-white/45">No audit entries yet.</p>}
     </div>
   );
 }
@@ -294,7 +294,7 @@ export function RenewalRadarPanel({ gateway }: { gateway: ApiGateway }) {
               <p className="text-[12.5px] font-semibold text-white">{r.clientName}</p>
               <p className="text-[10.5px] text-white/55">{r.kind === 'passport' ? 'Passport' : 'Visa'} · {r.iso2}</p>
             </div>
-            <span className={`rounded-md border px-1.5 py-0.5 text-[10px] ${urgent ? 'border-rose-400/30 bg-rose-500/12 text-rose-200' : 'border-amber-400/30 bg-amber-500/12 text-amber-200'}`}>
+            <span className={`rounded-md border px-1.5 py-0.5 text-[11px] ${urgent ? 'border-rose-400/30 bg-rose-500/12 text-rose-200' : 'border-amber-400/30 bg-amber-500/12 text-amber-200'}`}>
               expires in {days}d
             </span>
           </div>

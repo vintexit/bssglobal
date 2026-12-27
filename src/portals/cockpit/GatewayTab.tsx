@@ -38,10 +38,10 @@ export function GatewayTab({ gateway, theme }: { gateway: ApiGateway; theme: The
   if (!canView) {
     return (
       <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
-        <h2 className={`flex items-center gap-1.5 text-[14px] font-extrabold ${skin.heading}`}>
+        <h2 className={`flex items-center gap-1.5 text-[15px] font-extrabold ${skin.heading}`}>
           <Server size={16} className="text-[#0B2545]" /> Production Backend &amp; API Gateway
         </h2>
-        <div className={`mt-2 flex items-center gap-2 rounded-2xl px-3 py-4 text-[11px] font-semibold ${skin.panel} ${skin.muted}`}>
+        <div className={`mt-2 flex items-center gap-2 rounded-2xl px-3 py-4 text-[12px] font-semibold ${skin.panel} ${skin.muted}`}>
           <Lock size={14} />
           This tab is Super Admin exclusive (<code>view_api_gateway</code>).
         </div>
@@ -51,10 +51,10 @@ export function GatewayTab({ gateway, theme }: { gateway: ApiGateway; theme: The
 
   return (
     <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
-      <h2 className={`flex items-center gap-1.5 text-[14px] font-extrabold ${skin.heading}`}>
+      <h2 className={`flex items-center gap-1.5 text-[15px] font-extrabold ${skin.heading}`}>
         <Server size={16} className="text-[#006CE4]" /> Production Backend &amp; API Gateway
       </h2>
-      <p className={`mt-0.5 text-[10px] font-semibold ${skin.muted}`}>
+      <p className={`mt-0.5 text-[11px] font-semibold ${skin.muted}`}>
         Ready-to-wire configuration &amp; connection health testers. Values stay server-side — only
         presence is shown.
       </p>

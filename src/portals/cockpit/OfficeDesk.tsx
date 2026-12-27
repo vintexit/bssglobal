@@ -51,16 +51,16 @@ export function OfficeDesk({ gateway, theme }: { gateway: ApiGateway; theme: The
   return (
     <>
       <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
-        <h2 className={`flex items-center gap-1.5 text-[14px] font-extrabold ${skin.heading}`}>
+        <h2 className={`flex items-center gap-1.5 text-[15px] font-extrabold ${skin.heading}`}>
           <QrCode size={16} className="text-[#006CE4]" /> In-Person Consultation Desk
         </h2>
-        <p className={`mt-0.5 text-[10px] font-semibold ${skin.muted}`}>
+        <p className={`mt-0.5 text-[11px] font-semibold ${skin.muted}`}>
           Today&apos;s physical office appointments · scan a client QR Entry Pass to check them in.
         </p>
 
         {/* QR check-in simulator */}
         <div className={`mt-2.5 rounded-2xl p-3 ${skin.panel}`}>
-          <div className={`flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide ${skin.muted}`}>
+          <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${skin.muted}`}>
             <ScanLine size={12} className="text-[#F97316]" /> Scan Client QR Pass
           </div>
           <div className="mt-1.5 flex items-center gap-1.5">
@@ -75,7 +75,7 @@ export function OfficeDesk({ gateway, theme }: { gateway: ApiGateway; theme: The
               type="button"
               data-testid="desk-simulate-scan"
               onClick={simulateScan}
-              className={`px-3 py-2 text-[10px] font-bold ${skin.btnGhost}`}
+              className={`px-3 py-2 text-[11px] font-bold ${skin.btnGhost}`}
             >
               Simulate Scan
             </button>
@@ -89,7 +89,7 @@ export function OfficeDesk({ gateway, theme }: { gateway: ApiGateway; theme: The
             </button>
           </div>
           {error && (
-            <div data-testid="desk-checkin-error" className={`mt-1.5 rounded-xl px-3 py-1.5 text-[10px] font-bold ${skin.chipCoral}`}>
+            <div data-testid="desk-checkin-error" className={`mt-1.5 rounded-xl px-3 py-1.5 text-[11px] font-bold ${skin.chipCoral}`}>
               {error}
             </div>
           )}
@@ -98,7 +98,7 @@ export function OfficeDesk({ gateway, theme }: { gateway: ApiGateway; theme: The
 
       {/* Appointments */}
       <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
-        <h2 className={`text-[11px] font-bold uppercase tracking-wide ${skin.muted}`}>Today&apos;s Appointments</h2>
+        <h2 className={`text-[12px] font-bold uppercase tracking-wide ${skin.muted}`}>Today&apos;s Appointments</h2>
         <div className="mt-2 space-y-2">
           {state.officeConsultations.map((consultation) => (
             <button
@@ -172,7 +172,7 @@ export function OfficeDesk({ gateway, theme }: { gateway: ApiGateway; theme: The
           </div>
           <div className={`mt-2 rounded-2xl px-3 py-2 ${skin.panel}`}>
             <div className={`text-[8.5px] font-bold uppercase tracking-wide ${skin.muted}`}>Phone Summary</div>
-            <p className={`mt-0.5 text-[10px] font-semibold leading-relaxed ${skin.body}`}>
+            <p className={`mt-0.5 text-[11px] font-semibold leading-relaxed ${skin.body}`}>
               🎙 “{selected.preMeetingBrief.phoneSummary}”
             </p>
           </div>
@@ -183,7 +183,7 @@ export function OfficeDesk({ gateway, theme }: { gateway: ApiGateway; theme: The
       )}
 
       {notice && (
-        <div data-testid="desk-notice" className="rounded-xl bg-[#059669]/12 px-3 py-2 text-center text-[10px] font-bold text-[#059669]">
+        <div data-testid="desk-notice" className="rounded-xl bg-[#059669]/12 px-3 py-2 text-center text-[11px] font-bold text-[#059669]">
           {notice}
         </div>
       )}

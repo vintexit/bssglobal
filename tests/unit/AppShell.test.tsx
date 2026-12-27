@@ -28,7 +28,8 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     expect(screen.getByTestId('app-header')).toBeTruthy();
     expect(screen.getByTestId('scroll-viewport')).toBeTruthy();
     expect(screen.getByTestId('bottom-nav')).toBeTruthy();
-    expect(screen.getByTestId('water-drop-lens')).toBeTruthy();
+    expect(screen.getByTestId('nav-item-visas')).toBeTruthy();
+    expect(screen.getByTestId('nav-active-pill')).toBeTruthy();
   });
 
   it('keeps the client site clean — no portal buttons, role, or theme controls', () => {

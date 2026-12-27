@@ -74,10 +74,10 @@ export function SkillStudio({ gateway, theme }: { gateway: ApiGateway; theme: Th
       <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className={`flex items-center gap-1.5 text-[14px] font-extrabold ${skin.heading}`}>
+            <h2 className={`flex items-center gap-1.5 text-[15px] font-extrabold ${skin.heading}`}>
               <Wand2 size={16} className="text-[#F97316]" /> AI Voice Agent Skill &amp; Brain Studio
             </h2>
-            <p className={`mt-0.5 text-[10px] font-semibold ${skin.muted}`}>
+            <p className={`mt-0.5 text-[11px] font-semibold ${skin.muted}`}>
               No-code training · plug-and-play skills · multilingual tones
             </p>
           </div>
@@ -86,7 +86,7 @@ export function SkillStudio({ gateway, theme }: { gateway: ApiGateway; theme: Th
             data-testid="edit-ai-skills"
             disabled={!canEdit}
             onClick={() => openConfig(state.voiceAgents[0] ?? null)}
-            className={`flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-bold ${canEdit ? skin.btnPrimary : `cursor-not-allowed rounded-full border ${skin.isDark ? 'border-white/15 bg-white/5 text-white/35' : 'border-[#0B2545]/12 bg-[#0B2545]/6 text-[#0B2545]/35'}`}`}
+            className={`flex items-center gap-1.5 px-3.5 py-2 text-[12px] font-bold ${canEdit ? skin.btnPrimary : `cursor-not-allowed rounded-full border ${skin.isDark ? 'border-white/15 bg-white/5 text-white/35' : 'border-[#0B2545]/12 bg-[#0B2545]/6 text-[#0B2545]/35'}`}`}
           >
             {canEdit ? <Sparkles size={12} /> : <Lock size={12} />}
             {canEdit ? '+ Add Skill / Configure Brain' : 'Editing locked for your role'}
@@ -133,7 +133,7 @@ export function SkillStudio({ gateway, theme }: { gateway: ApiGateway; theme: Th
 
         <div className={`mt-2.5 flex items-center justify-between gap-2 rounded-2xl px-3 py-2 ${skin.panel}`}>
           <div>
-            <div className={`text-[10px] font-bold ${skin.heading}`}>Country Visa Laws &amp; Fees</div>
+            <div className={`text-[11px] font-bold ${skin.heading}`}>Country Visa Laws &amp; Fees</div>
             <div className={`text-[8.5px] font-semibold ${skin.muted}`}>
               {state.visaLawsSyncedAt
                 ? `Last synced ${new Date(state.visaLawsSyncedAt).toLocaleTimeString()}`
@@ -155,7 +155,7 @@ export function SkillStudio({ gateway, theme }: { gateway: ApiGateway; theme: Th
         </div>
 
         {notice && (
-          <div data-testid="studio-notice" className="mt-2 rounded-xl bg-[#059669]/12 px-3 py-2 text-center text-[10px] font-bold text-[#059669]">
+          <div data-testid="studio-notice" className="mt-2 rounded-xl bg-[#059669]/12 px-3 py-2 text-center text-[11px] font-bold text-[#059669]">
             {notice}
           </div>
         )}
@@ -191,7 +191,7 @@ export function SkillStudio({ gateway, theme }: { gateway: ApiGateway; theme: Th
             </div>
 
             <div className="mt-3">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-[#0B2545]/55">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-[#0B2545]/55">
                 Plug-and-Play Skills
               </div>
               <div className="mt-1.5 space-y-1">
@@ -207,7 +207,7 @@ export function SkillStudio({ gateway, theme }: { gateway: ApiGateway; theme: Th
                           active ? prev.filter((id) => id !== skill.id) : [...prev, skill.id],
                         )
                       }
-                      className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[11px] font-bold ${
+                      className={`flex w-full items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-[12px] font-bold ${
                         active
                           ? 'border-[#059669]/40 bg-[#059669]/10 text-[#059669]'
                           : 'border-[#0B2545]/12 bg-white text-[#0B2545]/65'
@@ -228,7 +228,7 @@ export function SkillStudio({ gateway, theme }: { gateway: ApiGateway; theme: Th
             </div>
 
             <div className="mt-3">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-[#0B2545]/55">Languages</div>
+              <div className="text-[11px] font-bold uppercase tracking-wide text-[#0B2545]/55">Languages</div>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {(Object.keys(LANGUAGE_LABELS) as VoiceLanguage[]).map((lang) => {
                   const active = draftLanguages.includes(lang);
@@ -242,7 +242,7 @@ export function SkillStudio({ gateway, theme }: { gateway: ApiGateway; theme: Th
                           active ? prev.filter((id) => id !== lang) : [...prev, lang],
                         )
                       }
-                      className={`rounded-full px-3 py-1.5 text-[10px] font-bold ${
+                      className={`rounded-full px-3 py-1.5 text-[11px] font-bold ${
                         active
                           ? 'bg-[#006CE4] text-white'
                           : 'border border-[#0B2545]/12 bg-white text-[#0B2545]/65'
@@ -256,7 +256,7 @@ export function SkillStudio({ gateway, theme }: { gateway: ApiGateway; theme: Th
             </div>
 
             <div className="mt-3">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-[#0B2545]/55">
+              <div className="text-[11px] font-bold uppercase tracking-wide text-[#0B2545]/55">
                 Conversational Tone
               </div>
               <div className="mt-1.5 grid grid-cols-4 gap-1.5">

@@ -41,14 +41,14 @@ export function HandoffsTab({ gateway, theme }: { gateway: ApiGateway; theme: Th
     <>
       <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
         <div className="flex items-center justify-between gap-2">
-          <h2 className={`flex items-center gap-1.5 text-[14px] font-extrabold ${skin.heading}`}>
+          <h2 className={`flex items-center gap-1.5 text-[15px] font-extrabold ${skin.heading}`}>
             <ArrowRightLeft size={16} className="text-[#006CE4]" /> AI-to-Human Handoff Queue
           </h2>
           <span className={`rounded-full px-2 py-1 text-[9px] font-bold ${allAccess ? skin.chipGreen : skin.chipBlue}`}>
             {allAccess ? 'All departments' : `Filtered: ${activeUser.department}`}
           </span>
         </div>
-        <p className={`mt-0.5 text-[10px] font-semibold ${skin.muted}`}>
+        <p className={`mt-0.5 text-[11px] font-semibold ${skin.muted}`}>
           {allAccess
             ? 'Manager view — cases from every department.'
             : 'You see cases for your department (and anything assigned to you).'}
@@ -60,7 +60,7 @@ export function HandoffsTab({ gateway, theme }: { gateway: ApiGateway; theme: Th
           {tickets.map((ticket) => (
             <div key={ticket.id} data-testid="handoff-ticket" className={`px-3 py-2.5 ${skin.panel}`}>
               <div className="flex items-start justify-between gap-2">
-                <div className={`min-w-0 text-[11px] font-semibold leading-snug ${skin.heading}`}>
+                <div className={`min-w-0 text-[12px] font-semibold leading-snug ${skin.heading}`}>
                   {ticket.summary}
                 </div>
                 {ticket.escalated && (
@@ -101,14 +101,14 @@ export function HandoffsTab({ gateway, theme }: { gateway: ApiGateway; theme: Th
           ))}
 
           {tickets.length === 0 && (
-            <div className={`rounded-2xl px-3 py-6 text-center text-[11px] font-semibold ${skin.panel} ${skin.muted}`}>
+            <div className={`rounded-2xl px-3 py-6 text-center text-[12px] font-semibold ${skin.panel} ${skin.muted}`}>
               No handoffs visible for your department.
             </div>
           )}
         </div>
 
         {notice && (
-          <div data-testid="handoff-notice" className="mt-2 rounded-xl bg-[#059669]/12 px-3 py-2 text-center text-[10px] font-bold text-[#059669]">
+          <div data-testid="handoff-notice" className="mt-2 rounded-xl bg-[#059669]/12 px-3 py-2 text-center text-[11px] font-bold text-[#059669]">
             {notice}
           </div>
         )}
@@ -116,11 +116,11 @@ export function HandoffsTab({ gateway, theme }: { gateway: ApiGateway; theme: Th
 
       {resolving && (
         <Sheet title="Resolve & Hand Back to AI" testId="handoff-resolve-drawer" onClose={() => setResolving(null)}>
-          <div className="rounded-2xl border border-[#0B2545]/10 bg-[#F4F7FB] p-3 text-[11px] font-semibold leading-relaxed text-[#0B2545]/75">
+          <div className="rounded-2xl border border-[#0B2545]/10 bg-[#F4F7FB] p-3 text-[12px] font-semibold leading-relaxed text-[#0B2545]/75">
             {resolving.summary}
           </div>
           <label className="mt-2.5 block">
-            <span className="text-[10px] font-bold uppercase tracking-wide text-[#0B2545]/55">
+            <span className="text-[11px] font-bold uppercase tracking-wide text-[#0B2545]/55">
               Resolution notes
             </span>
             <textarea
