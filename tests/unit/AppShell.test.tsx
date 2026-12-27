@@ -127,19 +127,19 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     expect(snapshot.grossRevenueUsd).toBeGreaterThan(164800);
   });
 
-  it('gates the API Gateway tab by role', async () => {
+  it('gates the API & SIP page by role', async () => {
     const gateway = createEcosystem();
     render(<AppShell gateway={gateway} />);
-    goTo('/cockpit');
+    // The gateway page lives inside the admin portal now.
+    goTo('/admin/gateway');
 
-    fireEvent.click(screen.getByTestId('nav-item-gateway'));
     // default session role is super_admin → gateway registry visible
     expect(screen.getByText(/Supabase PostgreSQL/)).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('role-switcher'));
     fireEvent.click(screen.getByTestId('role-option-visa_consultant'));
     expect(gateway.getState().session.activeRole).toBe('visa_consultant');
-    fireEvent.click(screen.getByTestId('nav-item-gateway'));
+    goTo('/admin/gateway');
     expect(screen.getByText(/Super Admin exclusive/)).toBeTruthy();
   });
 
