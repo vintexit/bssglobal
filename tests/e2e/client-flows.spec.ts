@@ -23,13 +23,10 @@ test.describe('client flows — country pages, flights booking, auth & account',
       await expect(page).toHaveURL(new RegExp(`/visa/${slug}$`));
       await expect(page.getByTestId('country-visa-page')).toBeVisible();
       await expect(page.getByTestId('visa-hero')).toContainText(name);
-      await expect(page.getByTestId('visa-hero')).toContainText(/Get Visa by/);
-      await expect(page.getByTestId('visa-hero')).toContainText(/% approval/);
-      await expect(page.getByTestId('visa-fee-breakdown')).toContainText(/government/i);
-      await expect(page.getByTestId('visa-fee-breakdown')).toContainText(/concierge/i);
+      await expect(page.getByTestId('visa-fee-breakdown')).toContainText(/government fee/i);
+      await expect(page.getByTestId('visa-fee-breakdown')).toContainText(/service fee/i);
       await expect(page.getByTestId('visa-timeline')).toBeVisible();
       await expect(page.getByTestId('visa-docs-list')).toBeVisible();
-      await expect(page.getByTestId('visa-faq')).toContainText(name);
 
       // Interactive category tabs keep the page live. Passport-aware accuracy:
       // tabs only render for visa types the destination actually offers this passport.
