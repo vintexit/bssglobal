@@ -49,6 +49,7 @@ export const ADMIN_GROUPS: readonly AdminGroup[] = [
 
 export const ADMIN_SECTIONS: readonly AdminSection[] = [
   { id: 'dashboard', label: 'Revenue & destinations', short: 'Dash', blurb: 'Revenue by period with net margin, and which countries are live on the public site.', icon: LayoutDashboard, group: 'Operations' },
+  { id: 'clients', label: 'Clients & history', short: 'Clients', blurb: 'Every client order with its applicant details, price and full history.', icon: Users, group: 'Operations' },
   { id: 'check-desk', label: 'Visa check queue', short: 'Check', blurb: 'Every uploaded visa waiting for the agent, the official record and the result.', icon: FileCheck2, group: 'Operations' },
   { id: 'files', label: 'Files & document vault', short: 'Files', blurb: 'File lifecycle with SLA alerts, plus every document a client uploaded.', icon: FolderOpen, group: 'Operations' },
   { id: 'desk', label: 'Office desk', short: 'Desk', blurb: 'Walk-ins, appointments and the tasks sitting at the desk today.', icon: Building2, group: 'Operations' },
