@@ -273,6 +273,7 @@ export const FIXTURE_COUNTRIES: readonly Country[] = [
   country('CA', 'Canada', '🇨🇦', 'North America', [vr('eta', 24, 180, 180, 49, 0.97), vr('tourist', 240, 730, 180, 189, 0.93), vr('work_employment', 336, 730, 365, 499, 0.89)]),
   country('MX', 'Mexico', '🇲🇽', 'North America', [vr('e_visa', 48, 180, 90, 59, 0.97), vr('tourist', 96, 180, 90, 89, 0.96), vr('work_employment', 240, 365, 180, 329, 0.91)]),
   // ── Oceania ─────────────────────────────────────────────
+  country('FJ', 'Fiji', '🇫🇯', 'Oceania', [vr('tourist', 72, 180, 90, 129, 0.96), vr('work_employment', 240, 365, 180, 399, 0.9)]),
   country('AU', 'Australia', '🇦🇺', 'Oceania', [vr('eta', 24, 365, 90, 29, 0.98), vr('tourist', 168, 365, 90, 169, 0.94), vr('work_employment', 336, 730, 365, 529, 0.9)]),
   country('NZ', 'New Zealand', '🇳🇿', 'Oceania', [vr('eta', 24, 180, 90, 25, 0.98), vr('tourist', 168, 365, 90, 159, 0.94), vr('work_employment', 336, 730, 365, 515, 0.9)]),
   // ── Africa ──────────────────────────────────────────────
