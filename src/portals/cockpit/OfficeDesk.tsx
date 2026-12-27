@@ -63,7 +63,7 @@ export function OfficeDesk({ gateway, theme }: { gateway: ApiGateway; theme: The
           <div className={`flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide ${skin.muted}`}>
             <ScanLine size={12} className="text-[#F97316]" /> Scan Client QR Pass
           </div>
-          <div className="mt-1.5 flex items-center gap-1.5">
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <input
               data-testid="desk-pass-input"
               value={passCode}
@@ -75,7 +75,7 @@ export function OfficeDesk({ gateway, theme }: { gateway: ApiGateway; theme: The
               type="button"
               data-testid="desk-simulate-scan"
               onClick={simulateScan}
-              className={`px-3 py-2 text-[11px] font-bold ${skin.btnGhost}`}
+              className={`min-h-11 px-3 text-[11px] font-bold ${skin.btnGhost}`}
             >
               Simulate Scan
             </button>
@@ -83,7 +83,7 @@ export function OfficeDesk({ gateway, theme }: { gateway: ApiGateway; theme: The
               type="button"
               data-testid="desk-check-in"
               onClick={checkIn}
-              className={`px-3.5 py-2 text-[10.5px] font-bold ${skin.btnPrimary}`}
+              className={`min-h-11 px-3.5 text-[10.5px] font-bold ${skin.btnPrimary}`}
             >
               Check In
             </button>
