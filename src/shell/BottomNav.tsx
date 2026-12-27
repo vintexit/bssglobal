@@ -39,7 +39,7 @@ export interface NavItem {
 export const NAV_ITEMS: Record<PortalId, NavItem[]> = {
   client: [
     { id: 'home', label: 'Home', icon: Home },
-    { id: 'visas', label: 'Visas', icon: FileCheck },
+    { id: 'visas', label: 'Check', icon: FileCheck },
     { id: 'travel', label: 'Travel', icon: Plane },
     { id: 'trips', label: 'My Trips', icon: Luggage },
     { id: 'documents', label: 'Docs', icon: FolderOpen },

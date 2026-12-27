@@ -30,7 +30,7 @@ import { MyTrips } from '@/portals/client/MyTrips';
 import { LegalModalHost, SiteFooter } from '@/portals/client/SiteFooter';
 import { OfficeQRTab } from '@/portals/client/OfficeQRTab';
 import { TravelHub } from '@/portals/client/TravelHub';
-import { VisasDirectory } from '@/portals/client/VisasDirectory';
+import { VisaCheck } from '@/portals/client/VisaCheck';
 
 function LoginPrompt({ what, verb = 'live' }: { what: string; verb?: 'live' | 'lives' }) {
   return (
@@ -152,11 +152,7 @@ export function ClientPortal({
             />
           )}
           {activeTab === 'visas' && (
-            <VisasDirectory
-              gateway={gateway}
-              onApply={(iso2, category) => setWizard({ mode: 'visa', iso2, category })}
-              onNavigateVisa={(slug) => onNavigateVisa(slug)}
-            />
+            <VisaCheck gateway={gateway} onApply={(iso2, category) => setWizard({ mode: 'visa', iso2, category })} />
           )}
           {activeTab === 'travel' && <TravelHub showToast={showToast} />}
           {activeTab === 'combos' && <ComboDeals gateway={gateway} onBook={(combo) => setWizard({ mode: 'combo', combo })} />}
