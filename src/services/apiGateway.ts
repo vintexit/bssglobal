@@ -872,7 +872,7 @@ export class ApiGateway {
     const mayManageStaff = this.canHydrate('manage_staff_access');
     const [
       applications, tickets, agents, calls, consultations, revToday, revWeek, revMonth,
-      users, attendance, audit, employers, installments, files, inbox,
+      users, attendance, employers, installments, files,
     ] =
       await Promise.all([
         liveFetchJson<Application[]>('/applications/orders'),
@@ -885,11 +885,9 @@ export class ApiGateway {
         maySeeFinancials ? liveFetchJson<RevenueSnapshot>('/admin/finance/revenue?period=month') : skip<RevenueSnapshot>(),
         mayManageStaff ? liveFetchJson<AppUser[]>('/admin/users') : skip<AppUser[]>(),
         liveFetchJson<StaffAttendanceRecord[]>('/admin/staff/attendance'),
-        mayManageStaff ? liveFetchJson<AuditLogEntry[]>('/admin/audit-log') : skip<AuditLogEntry[]>(),
         liveFetchJson<B2BEmployer[]>('/b2b/employers'),
         maySeeFinancials ? liveFetchJson<InstallmentPlan[]>('/b2b/installments') : skip<InstallmentPlan[]>(),
         liveFetchJson<OfficeFileCase[]>('/files'),
-        liveFetchJson<InboxThread[]>('/inbox'),
       ]);
     const patch: Partial<EcosystemState> = {};
     if (applications) patch.applications = applications;
@@ -901,11 +899,9 @@ export class ApiGateway {
     // real answer ("nothing here yet"), never a reason to show invented rows.
     if (Array.isArray(users)) patch.users = users;
     if (Array.isArray(attendance)) patch.staffAttendance = attendance;
-    if (Array.isArray(audit)) patch.auditLog = audit;
     if (Array.isArray(employers)) patch.employers = employers;
     if (Array.isArray(installments)) patch.installments = installments;
     if (Array.isArray(files)) patch.fileCases = files;
-    if (Array.isArray(inbox)) patch.inboxThreads = inbox;
     if (Object.keys(patch).length > 0) this.update(patch);
     const liveRevenue: Partial<Record<RevenuePeriod, RevenueSnapshot>> = {};
     if (revToday) liveRevenue.today = revToday;
