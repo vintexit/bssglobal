@@ -22,6 +22,7 @@ import { listRequests, subscribeQueue } from '@/services/visaCheckQueue';
 import { AdminModules } from '@/portals/admin/AdminModules';
 import { AdminNav } from '@/portals/admin/AdminNav';
 import { AccountPanel } from '@/portals/admin/AccountPanel';
+import { ClientsPanel } from '@/portals/admin/ClientsPanel';
 import { getStaffAccount } from '@/services/staffAuth';
 import { CheckQueuePanel } from '@/portals/admin/CheckQueuePanel';
 import { MasterBrainModule } from '@/portals/admin/MasterBrainSheet';
@@ -81,6 +82,8 @@ function SectionBody({ id, gateway, theme }: { id: string; gateway: ApiGateway; 
           </div>
         </>
       );
+    case 'clients':
+      return <ClientsPanel gateway={gateway} theme={theme} />;
     case 'check-desk':
       return <CheckQueuePanel theme={theme} />;
     case 'account':
