@@ -1,20 +1,26 @@
 /**
- * Portal 2 + 3 merged — one admin command center that also holds the cockpit.
+ * Portal 2 + 3 — one admin command center that also holds the cockpit.
  *
- * Every section is its own page at /admin/<id> (config: src/config/adminSections).
- * /admin is the overview: one card per section, grouped. Nothing is stacked on a
- * single landing page any more, and there is no client-portal button in here.
+ * Layout: a sticky section rail (AdminNav) on desktop, chips on mobile, and one
+ * section per page at /admin/<id>. /admin itself is a working dashboard: four
+ * live KPIs, the actions an operator actually reaches for, then every section
+ * grouped. /admin/cockpit is the cockpit door: call telemetry plus its sections.
+ *
+ * Adding a section is one line in src/config/adminSections.ts.
  */
 
-import { useState } from 'react';
-import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowLeft, ChevronRight, Headphones } from 'lucide-react';
 import type { ApiGateway } from '@/services/apiGateway';
 import { useEcosystem } from '@/services/useEcosystem';
 import { GlassBackdrop } from '@/shell/GlassBackdrop';
 import { glassSkin } from '@/shell/glass';
 import type { Theme } from '@/types/ecosystem';
 import { ADMIN_GROUPS, ADMIN_SECTIONS, adminSection } from '@/config/adminSections';
+import { activeDestinations, subscribeDestinations } from '@/services/destinationPolicy';
+import { listRequests, subscribeQueue } from '@/services/visaCheckQueue';
 import { AdminModules } from '@/portals/admin/AdminModules';
+import { AdminNav } from '@/portals/admin/AdminNav';
 import { CheckQueuePanel } from '@/portals/admin/CheckQueuePanel';
 import { MasterBrainModule } from '@/portals/admin/MasterBrainSheet';
 import { RoleAccessMatrix } from '@/portals/admin/RoleAccessMatrix';
@@ -27,6 +33,8 @@ import { HandoffsTab } from '@/portals/cockpit/HandoffsTab';
 import { OfficeDesk } from '@/portals/cockpit/OfficeDesk';
 import { SkillStudio } from '@/portals/cockpit/SkillStudio';
 import InboxDrawer from '@/portals/shared/InboxDrawer';
+
+const COCKPIT_SECTIONS = ['calls', 'handoffs', 'evisa', 'desk', 'studio'];
 
 function SectionBody({ id, gateway, theme }: { id: string; gateway: ApiGateway; theme: Theme }) {
   switch (id) {
@@ -87,6 +95,25 @@ function SectionBody({ id, gateway, theme }: { id: string; gateway: ApiGateway; 
   }
 }
 
+function useDeskStats(gateway: ApiGateway) {
+  const [checks, setChecks] = useState(() => listRequests());
+  const [destinations, setDestinations] = useState(() => activeDestinations());
+  useEffect(() => subscribeQueue(() => setChecks(listRequests())), []);
+  useEffect(() => subscribeDestinations(() => setDestinations(activeDestinations())), []);
+  const revenue = gateway.getRevenueSnapshot('today');
+  const handoffs = gateway.getVisibleHandoffTickets().filter((t) => t.status !== 'resolved');
+  const telemetry = gateway.getCallTelemetry();
+  const attendance = gateway.getAttendanceSummary();
+  return {
+    revenue,
+    pendingChecks: checks.filter((c) => !c.outcome).length,
+    openHandoffs: handoffs.length,
+    destinations: destinations.length,
+    telemetry,
+    attendance,
+  };
+}
+
 export function AdminPortal({
   gateway,
   section,
@@ -101,73 +128,184 @@ export function AdminPortal({
   useEcosystem(gateway);
   const skin = glassSkin(theme);
   const [inboxOpen, setInboxOpen] = useState(false);
+  const stats = useDeskStats(gateway);
   const current = adminSection(section);
+  const inCockpit = section === 'cockpit';
+
+  const kpis = [
+    { label: 'Revenue today', value: `$${Math.round(stats.revenue.grossRevenueUsd).toLocaleString('en-US')}`, sub: `${Math.round(stats.revenue.margin * 100)}% net margin`, tone: 'text-[#059669]' },
+    { label: 'Visa checks waiting', value: String(stats.pendingChecks), sub: stats.pendingChecks ? 'agent action needed' : 'queue is clear', tone: stats.pendingChecks ? 'text-[#C2560B]' : 'text-[#059669]' },
+    { label: 'Open handoffs', value: String(stats.openHandoffs), sub: `${stats.telemetry.activeCalls}/${stats.telemetry.capacity} calls live`, tone: stats.openHandoffs ? 'text-[#C2560B]' : 'text-[#059669]' },
+    { label: 'Live destinations', value: String(stats.destinations), sub: `${stats.attendance.present}/${stats.attendance.total} staff present`, tone: 'text-[#006CE4]' },
+  ];
+
+  const quickActions = [
+    { id: 'check-desk', label: 'Verify a visa', icon: ADMIN_SECTIONS.find((s) => s.id === 'check-desk')!.icon },
+    { id: 'files', label: 'Client files', icon: ADMIN_SECTIONS.find((s) => s.id === 'files')!.icon },
+    { id: 'installments', label: 'Take payment', icon: ADMIN_SECTIONS.find((s) => s.id === 'installments')!.icon },
+    { id: 'radar', label: 'Renewals due', icon: ADMIN_SECTIONS.find((s) => s.id === 'radar')!.icon },
+    { id: 'calls', label: 'Live calls', icon: ADMIN_SECTIONS.find((s) => s.id === 'calls')!.icon },
+    { id: 'dashboard', label: 'Destinations', icon: ADMIN_SECTIONS.find((s) => s.id === 'dashboard')!.icon },
+  ];
 
   return (
-    <div className={`space-y-3.5 ${skin.page}`} data-testid={current ? `admin-page-${current.id}` : 'admin-overview'}>
+    <div className={`${skin.page} lg:flex lg:items-start lg:gap-4`}>
       <GlassBackdrop theme={theme} />
+      <AdminNav theme={theme} current={section} onOpen={onOpenSection} />
 
-      {current ? (
-        <>
-          <button
-            type="button"
-            data-testid="admin-back"
-            onClick={() => onOpenSection(null)}
-            className="flex items-center gap-1.5 text-[11.5px] font-bold text-[#0B2545]/70"
-          >
-            <ArrowLeft size={14} /> All sections
-          </button>
-          <header className={`rounded-[20px] p-4 ${skin.card}`}>
-            <div className="flex items-center gap-2">
-              <span className="grid h-8 w-8 place-items-center rounded-[11px] bg-[#0B2545] text-white">
-                <current.icon size={15} />
-              </span>
-              <div className="min-w-0">
-                <h1 className={`text-[16px] font-extrabold leading-tight ${skin.heading}`}>{current.label}</h1>
-                <p className={`mt-0.5 text-[11.5px] font-medium leading-snug ${skin.muted}`}>{current.blurb}</p>
+      <div className="min-w-0 flex-1 space-y-3.5" data-testid={current ? `admin-page-${current.id}` : inCockpit ? 'admin-page-cockpit' : 'admin-overview'}>
+        {current || inCockpit ? (
+          <>
+            <button
+              type="button"
+              data-testid="admin-back"
+              onClick={() => onOpenSection(null)}
+              className={`flex items-center gap-1.5 text-[11.5px] font-bold ${skin.muted}`}
+            >
+              <ArrowLeft size={14} /> All sections
+            </button>
+            <header className={`rounded-[22px] p-4 ${skin.card}`}>
+              <p className={`text-[10px] font-bold uppercase tracking-[0.16em] ${skin.muted}`}>Admin</p>
+              <div className="mt-1 flex items-start gap-2.5">
+                <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-[12px] ${inCockpit ? 'bg-[#7C5CFF]' : 'bg-[#0B2545]'} text-white`}>
+                  {current ? <current.icon size={16} /> : <Headphones size={16} />}
+                </span>
+                <div className="min-w-0">
+                  <h1 className={`text-[17px] font-extrabold leading-tight ${skin.heading}`}>{current ? current.label : 'Cockpit'}</h1>
+                  <p className={`mt-0.5 text-[11.5px] font-medium leading-snug ${skin.muted}`}>
+                    {current ? current.blurb : 'Live calls, hand-offs, the e-Visa bot, the skill studio and the office desk.'}
+                  </p>
+                </div>
               </div>
-            </div>
-          </header>
-          <SectionBody id={current.id} gateway={gateway} theme={theme} />
-        </>
-      ) : (
-        <>
-          <header className={`rounded-[20px] p-4 ${skin.card}`}>
-            <h1 className={`text-[17px] font-extrabold leading-tight ${skin.heading}`}>Admin</h1>
-            <p className={`mt-0.5 text-[11.5px] font-medium leading-snug ${skin.muted}`}>
-              {ADMIN_SECTIONS.length} sections, each on its own page. Pick one to work in.
-            </p>
-          </header>
+            </header>
 
-          {ADMIN_GROUPS.map((group) => {
-            const items = ADMIN_SECTIONS.filter((s) => s.group === group);
-            if (!items.length) return null;
-            return (
-              <section key={group} className="space-y-1.5">
-                <h2 className={`px-1 text-[10.5px] font-bold uppercase tracking-[0.16em] ${skin.muted}`}>{group}</h2>
-                {items.map((s) => (
+            {inCockpit ? (
+              <>
+                <section className={`grid grid-cols-3 gap-2 ${skin.card} p-3`}>
+                  <div className="text-center">
+                    <p className={`text-[17px] font-extrabold ${skin.heading}`}>{stats.telemetry.activeCalls}</p>
+                    <p className={`text-[10px] font-bold uppercase tracking-wide ${skin.muted}`}>Live</p>
+                  </div>
+                  <div className="text-center">
+                    <p className={`text-[17px] font-extrabold ${skin.heading}`}>{stats.telemetry.capacity}</p>
+                    <p className={`text-[10px] font-bold uppercase tracking-wide ${skin.muted}`}>Capacity</p>
+                  </div>
+                  <div className="text-center">
+                    <p className={`text-[17px] font-extrabold ${skin.heading}`}>{stats.telemetry.avgLatencyMs}ms</p>
+                    <p className={`text-[10px] font-bold uppercase tracking-wide ${skin.muted}`}>Latency</p>
+                  </div>
+                </section>
+                <div className="grid gap-1.5 sm:grid-cols-2">
+                  {COCKPIT_SECTIONS.map((id) => {
+                    const s = adminSection(id);
+                    if (!s) return null;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        data-testid={`admin-cockpit-${id}`}
+                        onClick={() => onOpenSection(id)}
+                        className={`flex items-center gap-2.5 rounded-[16px] px-3 py-2.5 text-left ${skin.card}`}
+                      >
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-[#7C5CFF]/12 text-[#7C5CFF]">
+                          <s.icon size={15} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className={`block truncate text-[12.5px] font-extrabold ${skin.heading}`}>{s.label}</span>
+                          <span className={`mt-0.5 block truncate text-[10.5px] font-medium ${skin.muted}`}>{s.blurb}</span>
+                        </span>
+                        <ChevronRight size={14} className="shrink-0 opacity-40" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <SectionBody id={current!.id} gateway={gateway} theme={theme} />
+            )}
+          </>
+        ) : (
+          <>
+            <header className={`rounded-[22px] p-4 ${skin.card}`}>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h1 className={`text-[18px] font-extrabold leading-tight ${skin.heading}`}>Today at the desk</h1>
+                  <p className={`mt-0.5 text-[11.5px] font-medium leading-snug ${skin.muted}`}>
+                    {ADMIN_SECTIONS.length} sections, each its own page. Pick a number to act on.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onOpenSection('cockpit')}
+                  className="flex shrink-0 items-center gap-1 rounded-full bg-[#7C5CFF] px-2.5 py-1.5 text-[11px] font-extrabold text-white"
+                >
+                  <Headphones size={12} /> Cockpit
+                </button>
+              </div>
+            </header>
+
+            <section className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {kpis.map((k) => (
+                <div key={k.label} className={`rounded-[18px] p-3 ${skin.card}`}>
+                  <p className={`text-[9.5px] font-bold uppercase tracking-[0.12em] ${skin.muted}`}>{k.label}</p>
+                  <p className={`mt-1 text-[19px] font-extrabold leading-none ${skin.heading}`}>{k.value}</p>
+                  <p className={`mt-1 text-[10px] font-semibold ${k.tone}`}>{k.sub}</p>
+                </div>
+              ))}
+            </section>
+
+            <section>
+              <h2 className={`px-1 pb-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] ${skin.muted}`}>Quick actions</h2>
+              <div className="grid grid-cols-3 gap-1.5">
+                {quickActions.map((a) => (
                   <button
-                    key={s.id}
+                    key={a.id}
                     type="button"
-                    data-testid={`admin-card-${s.id}`}
-                    onClick={() => onOpenSection(s.id)}
-                    className={`flex w-full items-center gap-2.5 rounded-[16px] px-3 py-2.5 text-left ${skin.card}`}
+                    data-testid={`admin-quick-${a.id}`}
+                    onClick={() => onOpenSection(a.id)}
+                    className={`flex flex-col items-start gap-1.5 rounded-[16px] p-2.5 text-left ${skin.card}`}
                   >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-[#006CE4]/10 text-[#006CE4]">
-                      <s.icon size={15} />
+                    <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-[#006CE4]/12 text-[#006CE4]">
+                      <a.icon size={14} />
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className={`block truncate text-[12.5px] font-extrabold ${skin.heading}`}>{s.label}</span>
-                      <span className={`mt-0.5 block truncate text-[10.5px] font-medium ${skin.muted}`}>{s.blurb}</span>
-                    </span>
-                    <ChevronRight size={14} className="shrink-0 text-[#0B2545]/35" />
+                    <span className={`text-[11px] font-extrabold leading-tight ${skin.heading}`}>{a.label}</span>
                   </button>
                 ))}
-              </section>
-            );
-          })}
-        </>
-      )}
+              </div>
+            </section>
+
+            {ADMIN_GROUPS.map((group) => {
+              const items = ADMIN_SECTIONS.filter((s) => s.group === group);
+              if (!items.length) return null;
+              return (
+                <section key={group} className="space-y-1.5">
+                  <h2 className={`px-1 text-[10.5px] font-bold uppercase tracking-[0.16em] ${skin.muted}`}>{group}</h2>
+                  <div className="grid gap-1.5 sm:grid-cols-2">
+                    {items.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        data-testid={`admin-card-${s.id}`}
+                        onClick={() => onOpenSection(s.id)}
+                        className={`flex items-center gap-2.5 rounded-[16px] px-3 py-2.5 text-left ${skin.card}`}
+                      >
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-[#006CE4]/10 text-[#006CE4]">
+                          <s.icon size={15} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className={`block truncate text-[12.5px] font-extrabold ${skin.heading}`}>{s.label}</span>
+                          <span className={`mt-0.5 block truncate text-[10.5px] font-medium ${skin.muted}`}>{s.blurb}</span>
+                        </span>
+                        <ChevronRight size={14} className="shrink-0 opacity-35" />
+                      </button>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
+          </>
+        )}
+      </div>
 
       <button
         type="button"
@@ -181,3 +319,4 @@ export function AdminPortal({
     </div>
   );
 }
+

@@ -18,6 +18,7 @@ import {
   Globe2,
   LogOut,
   Moon,
+  Headphones,
   ShieldCheck,
   Sun,
   UserCog,
@@ -39,10 +40,11 @@ const ROLE_LABELS: Record<StaffRole, string> = {
 
 const ROLE_ORDER: readonly StaffRole[] = ['super_admin', 'senior_manager', 'work_permit_b2b', 'visa_consultant'];
 
-// Admin and cockpit are ONE place now, and the public client site is not a
-// staff destination, so the header offers a single staff entry.
+// Admin and cockpit share one portal, but each keeps its own door: the cockpit
+// button opens the cockpit page inside admin. Only the client entry is gone.
 const STAFF_PORTAL_LINKS: ReadonlyArray<{ id: PortalId; label: string; icon: LucideIcon }> = [
   { id: 'admin', label: 'Admin', icon: ShieldCheck },
+  { id: 'cockpit', label: 'Cockpit', icon: Headphones },
 ];
 
 export function PortalHeader({
