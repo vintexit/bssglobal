@@ -213,7 +213,7 @@ export function AdminPortal({
                     data-testid="admin-account-btn"
                     onClick={() => onOpenSection('account')}
                     aria-label="My account"
-                    className="grid h-9 w-9 place-items-center rounded-full bg-[#0B2545] text-[11px] font-black text-white"
+                    className="grid h-11 w-11 place-items-center rounded-full bg-[#0B2545] text-[11.5px] font-black text-white"
                   >
                     {accountInitials}
                   </button>
@@ -290,7 +290,7 @@ export function AdminPortal({
                     data-testid="admin-account-btn"
                     onClick={() => onOpenSection('account')}
                     aria-label="My account"
-                    className="grid h-9 w-9 place-items-center rounded-full bg-[#0B2545] text-[11px] font-black text-white"
+                    className="grid h-11 w-11 place-items-center rounded-full bg-[#0B2545] text-[11.5px] font-black text-white"
                   >
                     {accountInitials}
                   </button>
