@@ -36,8 +36,8 @@ export interface GlassSkin {
 const LIGHT: GlassSkin = {
   isDark: false,
   page: 'bg-[#F5F8FC] text-[#0B2545]',
-  card: 'rounded-3xl border border-[#0B2545]/8 bg-white/90 shadow-[0_8px_24px_rgba(11,37,69,0.07)]',
-  panel: 'rounded-2xl border border-[#0B2545]/8 bg-white',
+  card: 'rounded-[26px] border border-white/70 bg-white/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-1px_0_rgba(11,37,69,0.04),0_1px_2px_rgba(11,37,69,0.05),0_14px_34px_rgba(11,37,69,0.12)] backdrop-blur-[22px] backdrop-saturate-150',
+  panel: 'rounded-[20px] border border-white/60 bg-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]',
   heading: 'text-[#0B2545]',
   body: 'text-[#0B2545]/85',
   muted: 'text-[#0B2545]/65',
@@ -50,7 +50,7 @@ const LIGHT: GlassSkin = {
   chipGreen: 'bg-[#059669]/12 text-[#059669]',
   chipCoral: 'bg-[#F97316]/14 text-[#C2560B]',
   chipNavy: 'bg-[#0B2545]/10 text-[#0B2545]',
-  navCapsule: 'border-[#0B2545]/10 bg-white shadow-[0_8px_24px_rgba(11,37,69,0.12)]',
+  navCapsule: 'border-white/70 bg-white/72 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_1px_2px_rgba(11,37,69,0.06),0_12px_30px_rgba(11,37,69,0.14)] backdrop-blur-[24px] backdrop-saturate-150',
   navItemActive: 'text-[#006CE4]',
   navItemIdle: 'text-[#0B2545]/65',
 };
@@ -58,8 +58,8 @@ const LIGHT: GlassSkin = {
 const DARK: GlassSkin = {
   isDark: true,
   page: 'bg-[#05070C] text-white',
-  card: 'rounded-3xl border border-white/12 bg-[#0F172A]/85 shadow-[0_10px_28px_rgba(0,0,0,0.45)]',
-  panel: 'rounded-2xl border border-white/10 bg-[#0F172A]/70',
+  card: 'rounded-[26px] border border-white/14 bg-white/[0.07] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),inset_0_-1px_0_rgba(255,255,255,0.05),0_16px_38px_rgba(0,0,0,0.5)] backdrop-blur-[22px] backdrop-saturate-150',
+  panel: 'rounded-[20px] border border-white/12 bg-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]',
   heading: 'text-white',
   body: 'text-white/85',
   muted: 'text-white/65',
@@ -72,7 +72,7 @@ const DARK: GlassSkin = {
   chipGreen: 'bg-[#059669]/25 text-[#4ADE9E]',
   chipCoral: 'bg-[#F97316]/22 text-[#FFB27A]',
   chipNavy: 'bg-white/12 text-white/85',
-  navCapsule: 'border-white/12 bg-[#0F172A]/92 shadow-[0_10px_28px_rgba(0,0,0,0.5)]',
+  navCapsule: 'border-white/14 bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_12px_30px_rgba(0,0,0,0.55)] backdrop-blur-[24px] backdrop-saturate-150',
   navItemActive: 'text-[#7FB7FF]',
   navItemIdle: 'text-white/65',
 };

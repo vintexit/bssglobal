@@ -24,10 +24,11 @@ import {
   validityLabel,
 } from '@/data/destinationArt';
 import { useMoney } from '@/services/currency';
+import { FEATURED_COUNTRIES, featuredRank } from '@/data/featuredCountries';
 import { CurrencyPicker } from '@/shell/CurrencyPicker';
 
 /** Cards shown before "Load More" keeps the page scannable at any width. */
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 13;
 
 const CATEGORY_FILTERS: ReadonlyArray<{ id: VisaCategory | 'all'; label: string }> = [
   { id: 'all', label: 'All' },
@@ -80,6 +81,7 @@ export function VisasDirectory({
   const [destinationPick, setDestinationPick] = useState('');
   const [checkVisaError, setCheckVisaError] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [showAll, setShowAll] = useState(false);
 
   // Keep the passport selector in one place — country pages + wizard reuse it.
   useEffect(() => {
@@ -92,7 +94,15 @@ export function VisasDirectory({
       const rules = rulesForPassport(country, citizenOf);
       return category === 'all' || rules.some((r) => r.category === category);
     });
-    if (q === '') return byCategory;
+    if (q === '') {
+      // Browsing shows the featured list (src/data/featuredCountries.ts) in its
+      // configured order; searching always covers every country, so any visa
+      // can still be checked even when it is not featured.
+      if (showAll) return byCategory;
+      return byCategory
+        .filter((country) => FEATURED_COUNTRIES.includes(country.iso2))
+        .sort((a, b) => featuredRank(a.iso2) - featuredRank(b.iso2));
+    }
     // Tier 1 — exact ISO code or exact alias ("uk" → United Kingdom, not Ukraine)
     const exact = byCategory.filter(
       (country) =>
@@ -105,7 +115,7 @@ export function VisasDirectory({
         country.name.toLowerCase().includes(q) ||
         (SEARCH_ALIASES[country.iso2] ?? []).some((alias) => alias.includes(q)),
     );
-  }, [state.countries, query, category, citizenOf]);
+  }, [state.countries, query, category, citizenOf, showAll]);
 
   // Filters only offer visa types actually obtainable for the selected passport.
   const availableCategories = useMemo(() => {
@@ -268,7 +278,7 @@ export function VisasDirectory({
       <div data-testid="portal-card">
         <div className="mb-2 flex items-center justify-between px-1">
           <h2 className="text-[15px] font-extrabold tracking-tight text-[#0B2545]">
-            {query || category !== 'all' ? 'Matching Destinations' : 'Popular Destinations'}
+            {query || category !== 'all' ? 'Matching Destinations' : showAll ? 'All Destinations' : 'Popular Destinations'}
           </h2>
         </div>
         {/* Responsive destination grid — 2 cols mobile, 3 tablet, 4 on desktop */}
@@ -284,7 +294,7 @@ export function VisasDirectory({
                 onClick={() => go(country)}
                 className="group text-left"
               >
-                <div className="relative aspect-[3/4] max-h-[340px] min-h-[220px] overflow-hidden rounded-[18px] shadow-[0_10px_26px_rgba(11,37,69,0.16)] transition-transform duration-200 group-hover:-translate-y-0.5">
+                <div className="relative aspect-[3/4] max-h-[340px] min-h-[220px] overflow-hidden rounded-[22px] ring-1 ring-white/40 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_1px_2px_rgba(11,37,69,0.08),0_12px_30px_rgba(11,37,69,0.18)] transition-transform duration-200 group-hover:-translate-y-0.5">
                   <img
                     src={img}
                     alt={`${country.name} — destination highlight`}
@@ -328,12 +338,25 @@ export function VisasDirectory({
             </div>
           )}
         </div>
-        {!filtering && visibleCount < results.length && (
+        {!filtering && (
+          <button
+            type="button"
+            data-testid="toggle-all-destinations"
+            onClick={() => {
+              setShowAll((value) => !value);
+              setVisibleCount(PAGE_SIZE);
+            }}
+            className="mt-3 w-full rounded-full border border-white/70 bg-white/70 py-2.5 text-[12px] font-semibold text-[#0B2545] shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_6px_18px_rgba(11,37,69,0.10)] backdrop-blur-[22px] backdrop-saturate-150"
+          >
+            {showAll ? 'Show featured destinations' : `All destinations (${state.countries.length})`}
+          </button>
+        )}
+        {!filtering && showAll && visibleCount < results.length && (
           <button
             type="button"
             data-testid="load-more-destinations"
             onClick={() => setVisibleCount((n) => n + PAGE_SIZE)}
-            className="mt-3 w-full rounded-full border border-[#0B2545]/12 bg-white py-2.5 text-[12px] font-bold text-[#0B2545] shadow-sm"
+            className="mt-2 w-full rounded-full border border-[#0B2545]/12 bg-white/70 py-2.5 text-[12px] font-semibold text-[#0B2545] backdrop-blur-[22px]"
           >
             Load more destinations ({results.length - visibleCount} remaining)
           </button>
