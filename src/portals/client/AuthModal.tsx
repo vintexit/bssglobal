@@ -18,7 +18,7 @@ import {
 } from '@/services/clientAuth';
 import { demoModeEnabled } from '@/services/productionFlags';
 import { openLegalModal } from '@/portals/client/SiteFooter';
-import { Modal } from '@/shell/ui';
+import { Sheet } from '@/shell/ui';
 
 const NATIONALITIES = [...FIXTURE_COUNTRIES].sort((a, b) => a.name.localeCompare(b.name));
 
@@ -53,7 +53,16 @@ export function AuthModal() {
   };
 
   return (
-    <Modal title={mode === 'signup' ? 'Create Your BSS Global Account' : 'Welcome Back'} testId="auth-modal" onClose={closeAuthModal}>
+    <Sheet
+      title={mode === 'signup' ? 'Create your BSS Global account' : 'Sign in to BSS Global'}
+      testId="auth-modal"
+      onClose={closeAuthModal}
+    >
+      <p className="mb-3 text-[11px] font-semibold leading-snug text-[#0B2545]/60">
+        {mode === 'signup'
+          ? 'A genuine email is required — visa checks and briefs are tied to it.'
+          : 'Your files, checks and briefs live in your own account.'}
+      </p>
       {/* mode switch */}
       <div className="mb-3 flex gap-1.5">
         <button
@@ -129,7 +138,7 @@ export function AuthModal() {
             type="submit"
             data-testid="signup-submit"
             disabled={busy}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#006CE4] py-3 text-[13px] font-extrabold text-white shadow-[0_10px_26px_rgba(0,108,228,0.35)] disabled:opacity-60"
+            className="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-full bg-[#006CE4] px-4 text-[13px] font-extrabold text-white shadow-[0_10px_26px_rgba(0,108,228,0.35)] disabled:opacity-60"
           >
             {busy ? <Loader2 size={15} className="animate-spin" /> : <UserPlus size={15} strokeWidth={2.5} />}
             Create Account
@@ -162,7 +171,7 @@ export function AuthModal() {
             type="submit"
             data-testid="signin-submit"
             disabled={busy}
-            className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#0B2545] py-3 text-[13px] font-extrabold text-white shadow-[0_10px_26px_rgba(11,37,69,0.3)] disabled:opacity-60"
+            className="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-full bg-[#0B2545] px-4 text-[13px] font-extrabold text-white shadow-[0_10px_26px_rgba(11,37,69,0.3)] disabled:opacity-60"
           >
             {busy ? <Loader2 size={15} className="animate-spin" /> : <LockKeyhole size={15} strokeWidth={2.5} />}
             Sign In
@@ -204,6 +213,6 @@ export function AuthModal() {
           ? 'Demo data is clearly labeled; your session stays on this device unless Supabase Auth is connected.'
           : 'Your session is managed securely on this device.'}
       </p>
-    </Modal>
+    </Sheet>
   );
 }

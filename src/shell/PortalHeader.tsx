@@ -122,7 +122,7 @@ export function PortalHeader({
                     e.preventDefault();
                     onSwitchPortal(id);
                   }}
-                  className={`flex h-8 min-w-0 items-center gap-0.5 rounded-full border px-2.5 text-[10px] font-bold transition-colors ${
+                  className={`flex h-11 min-w-0 items-center gap-0.5 rounded-full border px-3 text-[10.5px] font-bold transition-colors ${
                     active
                       ? 'border-transparent bg-[#0B2545] text-white shadow-[0_4px_12px_rgba(11,37,69,0.35)]'
                       : dark
@@ -207,7 +207,7 @@ export function PortalHeader({
             data-testid="support-badge-btn"
             aria-label="Open 24/7 support — chat with the concierge"
             onClick={openConcierge}
-            className="hidden items-center gap-1 rounded-full border border-[#0B2545]/10 bg-white px-2.5 py-1 text-[10px] font-bold text-[#0B2545]/70 hover:bg-[#F4F7FB] min-[380px]:flex"
+            className="hidden min-h-11 items-center gap-1 rounded-full border border-[#0B2545]/10 bg-white px-3 text-[10.5px] font-bold text-[#0B2545]/70 hover:bg-[#F4F7FB] min-[380px]:flex"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-[#059669]" />
             24/7 Support
