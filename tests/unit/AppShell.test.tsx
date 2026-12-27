@@ -42,11 +42,12 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     expect(screen.queryByTestId('portal-link-admin')).toBeNull();
     expect(screen.queryByTestId('portal-link-cockpit')).toBeNull();
 
-    // Staff tools appear only on the staff portals (separate URLs).
+    // Staff tools appear only on the staff portal (separate URL). Admin and
+    // cockpit are one place, so there is exactly one staff entry.
     goTo('/admin');
-    for (const id of ['client', 'admin', 'cockpit']) {
-      expect(screen.getByTestId(`portal-link-${id}`)).toBeTruthy();
-    }
+    expect(screen.getByTestId('portal-link-admin')).toBeTruthy();
+    expect(screen.queryByTestId('portal-link-client')).toBeNull();
+    expect(screen.queryByTestId('portal-link-cockpit')).toBeNull();
     expect(screen.getByTestId('role-switcher')).toBeTruthy();
     expect(screen.getByTestId('theme-toggle')).toBeTruthy();
   });
@@ -55,14 +56,20 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     const gateway = createEcosystem();
     render(<AppShell gateway={gateway} />);
 
+    // The old cockpit address now lands in the merged admin portal.
     goTo('/cockpit');
-    expect(gateway.getState().session.activePortal).toBe('cockpit');
-    expect(screen.getByTestId('nav-item-calls')).toBeTruthy();
-    expect(screen.getByTestId('nav-item-gateway')).toBeTruthy();
-
-    goTo('/admin');
     expect(gateway.getState().session.activePortal).toBe('admin');
+    expect(screen.getByTestId('admin-overview')).toBeTruthy();
+
+    // Every section has its own page; the dashboard is its own URL.
+    goTo('/admin/dashboard');
+    expect(gateway.getState().session.activePortal).toBe('admin');
+    expect(screen.getByTestId('admin-page-dashboard')).toBeTruthy();
     expect(screen.getByTestId('revenue-period-today')).toBeTruthy();
+
+    // The cockpit sections are admin pages now.
+    goTo('/admin/gateway');
+    expect(screen.getByTestId('admin-page-gateway')).toBeTruthy();
 
     goTo('/');
     expect(gateway.getState().session.activePortal).toBe('client');
@@ -72,18 +79,23 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     expect(screen.getByTestId('client-open-wizard')).toBeTruthy();
   });
 
-  it('staff portal links navigate client-side and update the URL', () => {
+  it('admin is one place: a section card opens its own page', () => {
     const gateway = createEcosystem();
     render(<AppShell gateway={gateway} />);
     goTo('/admin');
 
-    fireEvent.click(screen.getByTestId('portal-link-cockpit'));
-    expect(gateway.getState().session.activePortal).toBe('cockpit');
-    expect(window.location.pathname).toBe('/cockpit');
+    expect(window.location.pathname).toBe('/admin');
+    expect(screen.getByTestId('admin-overview')).toBeTruthy();
+    expect(screen.queryByTestId('portal-link-client')).toBeNull();
+    expect(screen.queryByTestId('portal-link-cockpit')).toBeNull();
 
-    fireEvent.click(screen.getByTestId('portal-link-client'));
-    expect(gateway.getState().session.activePortal).toBe('client');
-    expect(window.location.pathname).toBe('/');
+    fireEvent.click(screen.getByTestId('admin-card-dashboard'));
+    expect(window.location.pathname).toBe('/admin/dashboard');
+    expect(screen.getByTestId('admin-page-dashboard')).toBeTruthy();
+
+    fireEvent.click(screen.getByTestId('admin-back'));
+    expect(window.location.pathname).toBe('/admin');
+    expect(screen.getByTestId('admin-overview')).toBeTruthy();
   });
 
   it('runs the wizard with OCR scan and syncs the order to admin revenue', async () => {
@@ -115,19 +127,19 @@ describe('AppShell — 3-zone mobile-first layout', () => {
     expect(snapshot.grossRevenueUsd).toBeGreaterThan(164800);
   });
 
-  it('gates the API Gateway tab by role', async () => {
+  it('gates the API & SIP page by role', async () => {
     const gateway = createEcosystem();
     render(<AppShell gateway={gateway} />);
-    goTo('/cockpit');
+    // The gateway page lives inside the admin portal now.
+    goTo('/admin/gateway');
 
-    fireEvent.click(screen.getByTestId('nav-item-gateway'));
     // default session role is super_admin → gateway registry visible
     expect(screen.getByText(/Supabase PostgreSQL/)).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('role-switcher'));
     fireEvent.click(screen.getByTestId('role-option-visa_consultant'));
     expect(gateway.getState().session.activeRole).toBe('visa_consultant');
-    fireEvent.click(screen.getByTestId('nav-item-gateway'));
+    goTo('/admin/gateway');
     expect(screen.getByText(/Super Admin exclusive/)).toBeTruthy();
   });
 

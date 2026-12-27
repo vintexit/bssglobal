@@ -9,26 +9,22 @@
 
 import {
   ArrowRightLeft,
-  Bot,
-  Briefcase,
   Building2,
   FileCheck,
   FolderOpen,
   Globe,
-  Headphones,
   Home,
-  LayoutDashboard,
   Luggage,
   PhoneCall,
   Plane,
   QrCode,
   Server,
-  Users,
   Wand2,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import type { PortalId, Theme } from '@/types/ecosystem';
 import { glassSkin } from '@/shell/glass';
+import { ADMIN_NAV } from '@/config/adminSections';
 
 export interface NavItem {
   id: string;
@@ -45,14 +41,7 @@ export const NAV_ITEMS: Record<PortalId, NavItem[]> = {
     { id: 'documents', label: 'Docs', icon: FolderOpen },
     { id: 'office', label: 'Office', icon: Building2 },
   ],
-  admin: [
-    { id: 'dashboard', label: 'Dash', icon: LayoutDashboard },
-    { id: 'ai-brain', label: 'AI Brain', icon: Bot },
-    { id: 'staff', label: 'Staff', icon: Users },
-    { id: 'b2b', label: 'B2B', icon: Briefcase },
-    { id: 'files', label: 'Files', icon: FolderOpen },
-    { id: 'overrides', label: 'Overrides', icon: Headphones },
-  ],
+  admin: ADMIN_NAV.map((item) => ({ id: item.id, label: item.label, icon: item.icon })),
   cockpit: [
     { id: 'calls', label: 'Calls', icon: PhoneCall },
     { id: 'skills', label: 'Studio', icon: Wand2 },

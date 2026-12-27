@@ -23,17 +23,17 @@ import { BottomNav } from '@/shell/BottomNav';
 import { GlassBackdrop } from '@/shell/GlassBackdrop';
 import { PortalHeader } from '@/shell/PortalHeader';
 import { Toast } from '@/shell/ui';
-import { onPortalPopState, parseLocation, pushPortalPath, pushVisaPath } from '@/shell/routing';
+import { onPortalPopState, parseLocation, pushAdminSection, pushPortalPath, pushVisaPath } from '@/shell/routing';
 import { NotFoundView } from '@/shell/NotFoundView';
 import { AdminPortal } from '@/portals/admin/AdminPortal';
 import { ClientPortal } from '@/portals/client/ClientPortal';
-import { CockpitPortal } from '@/portals/cockpit/CockpitPortal';
 import type { PortalId, StaffRole, Theme } from '@/types/ecosystem';
 
 export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
   const state = useEcosystem(gateway);
   const { activePortal, activeRole, activeTabByPortal, theme } = state.session;
   const [visaSlug, setVisaSlug] = useState<string | null>(() => parseLocation().visaSlug);
+  const [adminPage, setAdminPage] = useState<string | null>(() => parseLocation().section);
   const [notFound, setNotFound] = useState<boolean>(() => parseLocation().notFound);
   const { user: staffUser } = useStaffAuth();
   const demoMode = demoModeEnabled();
@@ -76,10 +76,12 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
     const fromUrl = parseLocation();
     if (fromUrl.portal !== state.session.activePortal) gateway.switchPortal(fromUrl.portal);
     setVisaSlug(fromUrl.visaSlug);
+    setAdminPage(fromUrl.section);
     setNotFound(fromUrl.notFound);
     return onPortalPopState((loc) => {
       gateway.switchPortal(loc.portal);
       setVisaSlug(loc.visaSlug);
+      setAdminPage(loc.section);
       setNotFound(loc.notFound);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -87,6 +89,7 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
 
   const onSwitchPortal = (portal: PortalId) => {
     pushPortalPath(portal);
+    setAdminPage(null);
     setVisaSlug(null);
     setNotFound(false);
     gateway.switchPortal(portal);
@@ -115,7 +118,17 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
       if (scrollRef.current) scrollRef.current.scrollTop = 0;
     }
   };
+  const onOpenAdminSection = (id: string | null) => {
+    pushAdminSection(id);
+    setAdminPage(id);
+    resetScroll();
+  };
   const onSelectTab = (tab: string) => {
+    // Admin sections are real pages, so a tab tap changes the address.
+    if (activePortal === 'admin') {
+      onOpenAdminSection(tab === 'overview' ? null : tab);
+      return;
+    }
     // Leaving a country page for a tab always returns to the client root URL.
     if (visaSlug) onNavigateVisa(null);
     gateway.setActiveTab(activePortal, tab);
@@ -164,13 +177,7 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
           (gateActive('admin') ? (
             <StaffGate portal="admin" gateway={gateway} />
           ) : (
-            <AdminPortal gateway={gateway} activeTab={activeTabByPortal.admin} theme={theme} />
-          ))}
-        {activePortal === 'cockpit' &&
-          (gateActive('cockpit') ? (
-            <StaffGate portal="cockpit" gateway={gateway} />
-          ) : (
-            <CockpitPortal gateway={gateway} activeTab={activeTabByPortal.cockpit} theme={theme} />
+            <AdminPortal gateway={gateway} section={adminPage} theme={theme} onOpenSection={onOpenAdminSection} />
           ))}
       </main>
 
@@ -183,7 +190,7 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
 
       <BottomNav
         portal={activePortal}
-        activeTab={activeTabByPortal[activePortal]}
+        activeTab={activePortal === 'admin' ? adminPage ?? 'overview' : activeTabByPortal[activePortal]}
         theme={shellTheme}
         onSelect={onSelectTab}
       />

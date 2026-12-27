@@ -16,10 +16,8 @@ import {
   ChevronDown,
   FolderOpen,
   Globe2,
-  Headphones,
   LogOut,
   Moon,
-  Plane,
   ShieldCheck,
   Sun,
   UserCog,
@@ -41,10 +39,10 @@ const ROLE_LABELS: Record<StaffRole, string> = {
 
 const ROLE_ORDER: readonly StaffRole[] = ['super_admin', 'senior_manager', 'work_permit_b2b', 'visa_consultant'];
 
+// Admin and cockpit are ONE place now, and the public client site is not a
+// staff destination, so the header offers a single staff entry.
 const STAFF_PORTAL_LINKS: ReadonlyArray<{ id: PortalId; label: string; icon: LucideIcon }> = [
-  { id: 'client', label: 'Client', icon: Plane },
   { id: 'admin', label: 'Admin', icon: ShieldCheck },
-  { id: 'cockpit', label: 'Cockpit', icon: Headphones },
 ];
 
 export function PortalHeader({
