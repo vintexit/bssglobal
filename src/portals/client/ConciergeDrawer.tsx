@@ -11,7 +11,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MessageCircle, Mic, MicOff, PhoneCall, PhoneOff, Send, Sparkles } from 'lucide-react';
 import { FIXTURE_CONCIERGE_REPLIES } from '@/data/fixtures';
-import { Sheet } from '@/shell/ui';
+import { ChatSheet } from '@/shell/ui';
 import {
   askAgent,
   detectLanguage,
@@ -161,8 +161,13 @@ export function ConciergeDrawer({ onClose }: { onClose: () => void }) {
   const status = voiceAgentConfigured() ? 'live voice' : 'offline voice';
 
   return (
-    <Sheet title={`AI Concierge — ${agent.emoji} ${agent.name}`} testId="concierge-drawer" onClose={onClose}>
-      <div className="mb-2 flex gap-1.5">
+    <ChatSheet
+      title={`AI Concierge — ${agent.emoji} ${agent.name}`}
+      subtitle="Replies in your language · human handoff on request"
+      testId="concierge-drawer"
+      onClose={onClose}
+    >
+      <div className="flex shrink-0 gap-1.5 px-4 pt-2">
         {AGENTS.map((a) => (
           <button
             key={a.id}
@@ -173,7 +178,7 @@ export function ConciergeDrawer({ onClose }: { onClose: () => void }) {
               setMessages([{ from: 'agent', text: GREETINGS[a.id]! }]);
               stopSpeaking();
             }}
-            className={`flex-1 rounded-xl border px-2.5 py-1.5 text-left ${
+            className={`min-h-11 flex-1 rounded-xl border px-2.5 py-2 text-left ${
               a.id === agentId ? 'border-[#006CE4]/40 bg-[#006CE4]/10' : 'border-[#0B2545]/10 bg-white'
             }`}
           >
@@ -188,7 +193,7 @@ export function ConciergeDrawer({ onClose }: { onClose: () => void }) {
       {inCall ? (
         <div
           data-testid="concierge-call-panel"
-          className="rounded-2xl border border-[#0B2545]/10 bg-[#0B2545] p-4 text-center"
+          className="mx-4 mb-4 flex-1 overflow-y-auto rounded-2xl border border-[#0B2545]/10 bg-[#0B2545] p-4 text-center"
         >
           <div className="relative mx-auto grid h-16 w-16 place-items-center rounded-full bg-[#006CE4] text-white">
             <PhoneCall size={26} />
@@ -219,7 +224,7 @@ export function ConciergeDrawer({ onClose }: { onClose: () => void }) {
               data-testid="concierge-mic"
               onClick={() => void startRecording()}
               aria-label={recording ? 'Stop and send' : 'Speak'}
-              className={`grid h-10 w-10 place-items-center rounded-full border text-white ${
+              className={`grid h-11 w-11 place-items-center rounded-full border text-white ${
                 recording ? 'border-[#F97316] bg-[#F97316]' : 'border-white/25 bg-white/10'
               }`}
             >
@@ -240,7 +245,7 @@ export function ConciergeDrawer({ onClose }: { onClose: () => void }) {
           <div
             ref={listRef}
             data-testid="concierge-thread"
-            className="max-h-[38dvh] min-h-[180px] space-y-2 overflow-y-auto rounded-2xl border border-[#0B2545]/10 bg-[#F4F7FB] p-2.5"
+            className="mx-4 mt-2 min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain rounded-2xl border border-[#0B2545]/10 bg-[#F4F7FB] p-3"
           >
             {messages.map((message, index) => (
               <div
@@ -265,23 +270,31 @@ export function ConciergeDrawer({ onClose }: { onClose: () => void }) {
             <div className="mt-1.5 text-center text-[10px] font-semibold text-[#DC2626]">{voiceError}</div>
           )}
 
-          <div className="mt-2 flex items-center gap-1.5">
-            <input
+          <div className="flex shrink-0 items-end gap-1.5 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2">
+            <textarea
               data-testid="concierge-input"
               value={draft}
-              onChange={(e) => setDraft(e.target.value)}
+              rows={1}
+              onChange={(e) => {
+                setDraft(e.target.value);
+                e.currentTarget.style.height = 'auto';
+                e.currentTarget.style.height = `${Math.min(e.currentTarget.scrollHeight, 104)}px`;
+              }}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') send();
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  send();
+                }
               }}
               placeholder={`Ask ${agent.name} anything…`}
-              className="flex-1 rounded-full border border-[#0B2545]/12 bg-white px-3.5 py-2.5 text-[13px] font-semibold text-[#0B2545] outline-none placeholder:text-[#0B2545]/40"
+              className="max-h-[104px] min-h-11 flex-1 resize-none rounded-[18px] border border-[#0B2545]/12 bg-white px-3.5 py-2.5 text-[16px] font-semibold leading-snug text-[#0B2545] outline-none placeholder:text-[#0B2545]/40"
             />
             <button
               type="button"
               data-testid="concierge-send"
               onClick={send}
               aria-label="Send message"
-              className="grid h-10 w-10 place-items-center rounded-full bg-[#006CE4] text-white"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#006CE4] text-white"
             >
               <Send size={15} />
             </button>
@@ -290,7 +303,7 @@ export function ConciergeDrawer({ onClose }: { onClose: () => void }) {
               data-testid="concierge-mic"
               onClick={() => void startRecording()}
               aria-label={recording ? 'Stop and send' : 'Speak to the concierge'}
-              className={`grid h-10 w-10 place-items-center rounded-full text-white ${
+              className={`grid h-11 w-11 shrink-0 place-items-center rounded-full text-white ${
                 recording ? 'bg-[#F97316]' : 'bg-[#0B2545]'
               }`}
             >
@@ -301,17 +314,17 @@ export function ConciergeDrawer({ onClose }: { onClose: () => void }) {
               data-testid="concierge-call"
               onClick={() => setInCall(true)}
               aria-label={`Call ${agent.name}`}
-              className="grid h-10 w-10 place-items-center rounded-full bg-[#059669] text-white"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#059669] text-white"
             >
               <PhoneCall size={15} />
             </button>
           </div>
-          <div className="mt-1.5 flex items-center justify-center gap-1 text-[9px] font-semibold text-[#0B2545]/45">
+          <div className="flex shrink-0 items-center justify-center gap-1 pb-[max(6px,env(safe-area-inset-bottom))] text-[9px] font-semibold text-[#0B2545]/45">
             <Sparkles size={10} className="text-[#F97316]" />
             AI concierge, available 24/7 · <MessageCircle size={9} /> human handoff on request
           </div>
         </>
       )}
-    </Sheet>
+    </ChatSheet>
   );
 }

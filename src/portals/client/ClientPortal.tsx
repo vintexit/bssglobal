@@ -49,7 +49,7 @@ function LoginPrompt({ what, verb = 'live' }: { what: string; verb?: 'live' | 'l
         type="button"
         data-testid="prompt-signin-btn"
         onClick={openAuthModal}
-        className="mt-3 rounded-full bg-[#006CE4] px-6 py-2.5 text-[12px] font-bold text-white shadow-[0_8px_20px_rgba(0,108,228,0.35)]"
+        className="mt-3 inline-flex min-h-12 items-center justify-center rounded-full bg-[#006CE4] px-7 text-[13px] font-extrabold text-white shadow-[0_8px_20px_rgba(0,108,228,0.35)]"
       >
         Sign In / Sign Up
       </button>

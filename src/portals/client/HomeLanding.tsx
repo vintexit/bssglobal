@@ -117,7 +117,7 @@ export function HomeLanding({
           <button
             type="button"
             onClick={onOpenVisas}
-            className="flex items-center gap-1 text-[11px] font-bold text-[#006CE4]"
+            className="flex min-h-11 items-center gap-1 px-1 text-[11.5px] font-bold text-[#006CE4]"
           >
             All visas <ArrowRight size={12} strokeWidth={2.6} />
           </button>

@@ -69,7 +69,17 @@ export function Badge({ children, tone = 'blue' }: { children: ReactNode; tone?:
 
 // ── Overlay primitives (all portals) ────────────────────────
 
-function Scrim({ onClose, children, align }: { onClose: () => void; children: ReactNode; align: 'bottom' | 'center' }) {
+function Scrim({
+  onClose,
+  children,
+  align,
+  bare,
+}: {
+  onClose: () => void;
+  children: ReactNode;
+  align: 'bottom' | 'center';
+  bare?: boolean;
+}) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -80,12 +90,15 @@ function Scrim({ onClose, children, align }: { onClose: () => void; children: Re
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex ${align === 'bottom' ? 'items-end' : 'items-center'} justify-center bg-[#0B2545]/45 p-3 backdrop-blur-[2px]`}
+      className={`fixed inset-0 z-50 flex ${align === 'bottom' ? 'items-end' : 'items-center'} justify-center bg-[#0B2545]/45 backdrop-blur-[2px] ${bare ? '' : 'p-3'}`}
       data-testid="overlay-scrim"
       onClick={onClose}
       role="presentation"
     >
-      <div onClick={(e) => e.stopPropagation()} className="w-full max-w-[430px] sm:max-w-[560px] lg:max-w-[680px]">
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className={bare ? 'w-full' : 'w-full max-w-[430px] sm:max-w-[560px] lg:max-w-[680px]'}
+      >
         {children}
       </div>
     </div>,
@@ -209,5 +222,55 @@ export function Toast({ message, tone = 'green' }: { message: string; tone?: 'gr
       {message}
     </div>,
     document.body,
+  );
+}
+
+/**
+ * ChatSheet — a conversation, not a popup.
+ *
+ * On a phone it is the whole screen, so the thread scrolls on its own and the
+ * composer never drifts out of reach. On a desk it is a tall panel. The body is
+ * a flex column: the caller drops a `flex-1 min-h-0 overflow-y-auto` thread and
+ * a footer, and neither fights the other for the scroll.
+ */
+export function ChatSheet({
+  title,
+  subtitle,
+  onClose,
+  children,
+  testId,
+}: {
+  title: string;
+  subtitle?: string;
+  onClose: () => void;
+  children: ReactNode;
+  testId?: string;
+}) {
+  return (
+    <Scrim onClose={onClose} align="bottom" bare>
+      <div
+        data-testid={testId}
+        role="dialog"
+        aria-label={title}
+        className="mx-auto flex h-[100dvh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-[26px] border border-white/70 bg-white shadow-[0_-16px_48px_rgba(11,37,69,0.35)] sm:h-[min(82dvh,680px)] sm:rounded-[26px] sm:mb-3"
+      >
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[#0B2545]/8 px-4 pb-2 pt-[max(12px,env(safe-area-inset-top))]">
+          <div className="min-w-0">
+            <h3 className="truncate text-[15px] font-extrabold leading-tight text-[#0B2545]">{title}</h3>
+            {subtitle && <p className="truncate text-[10.5px] font-semibold text-[#0B2545]/55">{subtitle}</p>}
+          </div>
+          <button
+            type="button"
+            aria-label="Close"
+            data-testid="dialog-close"
+            onClick={onClose}
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-[#0B2545]/12 bg-[#F4F7FB] text-[#0B2545]"
+          >
+            <X size={17} strokeWidth={2.6} />
+          </button>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+      </div>
+    </Scrim>
   );
 }
