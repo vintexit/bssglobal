@@ -88,6 +88,14 @@ export function AppShell({ gateway = apiGateway }: { gateway?: ApiGateway }) {
   }, []);
 
   const onSwitchPortal = (portal: PortalId) => {
+    // The cockpit lives inside admin, so its door opens that page directly.
+    if (portal === 'cockpit') {
+      pushAdminSection('cockpit');
+      setAdminPage('cockpit');
+      gateway.switchPortal('admin');
+      resetScroll();
+      return;
+    }
     pushPortalPath(portal);
     setAdminPage(null);
     setVisaSlug(null);
