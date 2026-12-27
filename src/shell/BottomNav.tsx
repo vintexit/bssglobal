@@ -16,13 +16,13 @@ import {
   FolderOpen,
   Globe,
   Headphones,
+  Home,
   LayoutDashboard,
   Luggage,
   PhoneCall,
   Plane,
   QrCode,
   Server,
-  Sparkles,
   Users,
   Wand2,
 } from 'lucide-react';
@@ -38,9 +38,9 @@ export interface NavItem {
 
 export const NAV_ITEMS: Record<PortalId, NavItem[]> = {
   client: [
+    { id: 'home', label: 'Home', icon: Home },
     { id: 'visas', label: 'Visas', icon: FileCheck },
     { id: 'travel', label: 'Travel', icon: Plane },
-    { id: 'combos', label: 'Combos', icon: Sparkles },
     { id: 'trips', label: 'My Trips', icon: Luggage },
     { id: 'documents', label: 'Docs', icon: FolderOpen },
     { id: 'office', label: 'Office', icon: Building2 },

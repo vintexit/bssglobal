@@ -55,12 +55,11 @@ for (const viewport of VIEWPORTS) {
         expect(firstRow.length).toBeGreaterThanOrEqual(3);
       }
 
-      // Browsing shows the featured list (src/data/featuredCountries.ts); one
-      // toggle opens every destination, and that full list stays paginated so
-      // the page height stays reasonable.
-      await expect(page.getByTestId('toggle-all-destinations')).toBeVisible();
-      await page.getByTestId('toggle-all-destinations').click();
-      await expect(page.getByTestId('load-more-destinations')).toBeVisible();
+      // Home shows only the destinations switched on (13 by default), and the
+      // Visa tab carries the full check flow.
+      await page.getByTestId('nav-item-home').click();
+      await expect(page.getByTestId('home-banner')).toBeVisible();
+      await expect(page.getByTestId('home-country-card').first()).toBeVisible();
     });
 
     test('Check Visa validation: empty submit shows inline error and stays', async ({ page }) => {
