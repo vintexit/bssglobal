@@ -116,6 +116,14 @@ export function VisaCheck({
     <div className="space-y-3">
       <header className="px-1">
         <h1 className="text-[20px] font-extrabold tracking-tight text-[#0B2545]">Check a visa</h1>
+        <button
+          type="button"
+          data-testid="client-open-wizard"
+          onClick={() => onApply(country?.iso2 ?? 'AE', rules[0]?.category ?? 'tourist')}
+          className="mt-2.5 w-full rounded-full bg-[#006CE4] py-2.5 text-[12px] font-bold text-white shadow-[0_8px_20px_rgba(0,108,228,0.3)]"
+        >
+          Start a genuine application
+        </button>
         <p className="mt-0.5 text-[11.5px] font-semibold leading-relaxed text-[#0B2545]/60">
           Any destination, any route. We review the details on the document, tell you what does not add up, and send
           you a brief you can keep.
