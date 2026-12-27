@@ -1,6 +1,6 @@
 /**
  * Floating AI Travel & Visa Concierge — live chat and a real voice call
- * with Sara (Europe/UK) and Rafi (Work & Employment).
+ * with Sara (visa consultant, every country) and Rafi (Work & Employment).
  *
  * The conversation runs on the orchestrator's Groq brain: Whisper turns
  * speech into text, gpt-oss writes the reply, Orpheus speaks it back. If a
@@ -28,12 +28,12 @@ interface ChatMessage {
 }
 
 const AGENTS = [
-  { id: 'sara', name: 'Sara', specialty: 'Europe & UK visas', emoji: '🇪🇺' },
+  { id: 'sara', name: 'Sara', specialty: 'Visa Consultant', emoji: '🛂' },
   { id: 'rafi', name: 'Rafi', specialty: 'Work & Employment', emoji: '💼' },
 ] as const;
 
 const GREETINGS: Record<string, string> = {
-  sara: 'Hi! I am Sara, your Europe & UK travel concierge. Ask me anything about visas, flights or hotels.',
+  sara: 'Hi! I am Sara, your visa consultant. Ask me about any country — categories, documents, government fees, timelines or a refusal you are worried about.',
   rafi: 'Hello! I am Rafi, your Work & Employment specialist. I handle employer offers, work permits and relocation end-to-end.',
 };
 

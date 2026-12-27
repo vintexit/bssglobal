@@ -14,6 +14,7 @@ export default function StaffGate({ portal, gateway }: { portal: 'admin' | 'cock
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const locked = user !== null; // signed in, but this portal needs a higher role
 
   const submit = async (event: FormEvent) => {
@@ -31,15 +32,15 @@ export default function StaffGate({ portal, gateway }: { portal: 'admin' | 'cock
   };
 
   return (
-    <div data-testid="staff-login-gate" className="mx-auto w-full max-w-[420px] pt-6">
-      <div className="rounded-[18px] border border-white/12 bg-white/[0.06] p-5">
+    <div data-testid="staff-login-gate" className="mx-auto w-full max-w-[420px] px-0.5 pt-3 sm:pt-6">
+      <div className="rounded-[20px] border border-white/12 bg-white/[0.06] p-4 sm:p-5">
         <div className="flex items-center gap-2">
           <span className="grid h-10 w-10 place-items-center rounded-full bg-[#7C5CFF]/15 text-[#B9AEFF]">
             <ShieldCheck size={20} strokeWidth={2.4} />
           </span>
           <div>
-            <h2 className="text-[15px] font-extrabold text-white">
-              {portal === 'admin' ? 'Super Admin' : 'Staff'} sign-in required
+            <h2 className="text-[16px] font-extrabold leading-tight text-white">
+              Sign in to the {portal === 'admin' ? 'admin panel' : 'cockpit'}
             </h2>
             <p className="text-[10.5px] font-semibold text-white/55">
               {portal === 'admin' ? '/admin requires a super_admin account.' : '/cockpit requires an authorized staff account.'}
@@ -80,15 +81,24 @@ export default function StaffGate({ portal, gateway }: { portal: 'admin' | 'cock
             </label>
             <label className="block text-[10px] font-bold uppercase tracking-wide text-white/55">
               Password
-              <input
-                type="password"
-                data-testid="staff-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                placeholder="••••••••"
-                className="mt-1 h-11 w-full rounded-xl border border-white/12 bg-white/8 px-3 text-[16px] font-semibold text-white placeholder:text-white/35 outline-none"
-              />
+              <span className="relative mt-1 block">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  data-testid="staff-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  placeholder="••••••••"
+                  className="h-12 w-full rounded-xl border border-white/12 bg-white/8 pl-3 pr-14 text-[16px] font-semibold text-white placeholder:text-white/35 outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-1 top-1 h-10 rounded-lg px-2.5 text-[10.5px] font-bold uppercase tracking-wide text-white/55"
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </span>
             </label>
             {error && (
               <p role="alert" data-testid="staff-login-error" className="rounded-lg border border-rose-400/30 bg-rose-500/12 px-2.5 py-1.5 text-[11px] font-semibold text-rose-200">
@@ -99,7 +109,7 @@ export default function StaffGate({ portal, gateway }: { portal: 'admin' | 'cock
               type="submit"
               data-testid="staff-login-submit"
               disabled={busy}
-              className="flex w-full items-center justify-center gap-1.5 rounded-full bg-[#7C5CFF] py-3 text-[12px] font-bold text-white disabled:opacity-60"
+              className="flex min-h-12 w-full items-center justify-center gap-1.5 rounded-full bg-[#7C5CFF] px-4 text-[13px] font-extrabold text-white disabled:opacity-60"
             >
               {busy ? <Loader2 size={14} className="animate-spin" /> : <LockKeyhole size={14} strokeWidth={2.5} />}
               Sign in
@@ -107,8 +117,9 @@ export default function StaffGate({ portal, gateway }: { portal: 'admin' | 'cock
           </form>
         )}
 
-        <p className="mt-3 text-[9.5px] font-semibold leading-relaxed text-white/40">
-          Authenticated via Supabase Auth in production. Demo builds open these portals with ?demo=true — never without it.
+        <p className="mt-3 text-[10px] font-semibold leading-relaxed text-white/45">
+          Signed in with your staff email. Once you are in, your profile, email and password live under{' '}
+          <span className="font-bold text-white/70">Team &amp; security → My account</span>.
         </p>
       </div>
     </div>

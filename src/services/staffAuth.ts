@@ -238,3 +238,121 @@ export async function getStaffAccessToken(): Promise<string | null> {
   }
   return current.accessToken;
 }
+
+// ── The account itself ──────────────────────────────────────
+// A staff member owns their profile: display name, email and password. All
+// three go through Supabase Auth with the signed-in access token, so the
+// server stays the only authority — nothing here can grant a role.
+
+function authEnv(): { url: string; anon: string } {
+  return {
+    url: (env().VITE_SUPABASE_URL ?? '').replace(/\/+$/, ''),
+    anon: env().VITE_SUPABASE_ANON_KEY ?? '',
+  };
+}
+
+export interface AccountResult {
+  ok: boolean;
+  error?: string;
+  message?: string;
+}
+
+async function updateAuthUser(body: Record<string, unknown>): Promise<AccountResult> {
+  const token = await getStaffAccessToken();
+  if (!token) return { ok: false, error: 'Your session ended — sign in again to change your account.' };
+  const { url, anon } = authEnv();
+  if (!url || !anon) {
+    return { ok: false, error: 'Account changes need Supabase Auth. The demo build has no real account to change.' };
+  }
+  try {
+    const res = await fetch(`${url}/auth/v1/user`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', apikey: anon, Authorization: `Bearer ${token}` },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const body2 = (await res.json().catch(() => ({}))) as { error_description?: string; message?: string; msg?: string };
+      return { ok: false, error: body2.error_description ?? body2.message ?? body2.msg ?? 'The auth service refused that change.' };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Network error while contacting the auth service — try again.' };
+  }
+}
+
+/** Rename yourself. Display name only: it never changes authorization. */
+export async function updateStaffName(fullName: string): Promise<AccountResult> {
+  const clean = fullName.trim();
+  if (clean.length < 2) return { ok: false, error: 'Enter the name you want on your files.' };
+  const result = await updateAuthUser({ data: { fullName: clean } });
+  if (result.ok) {
+    const current = readSession();
+    if (current) setSession({ ...current, fullName: clean });
+    return { ok: true, message: 'Name updated.' };
+  }
+  return result;
+}
+
+/**
+ * Ask Supabase to move the account to a new email. Supabase mails a
+ * confirmation link; the address only changes once it is opened, so the
+ * session keeps the old email until then.
+ */
+export async function requestStaffEmailChange(email: string): Promise<AccountResult> {
+  const clean = email.trim().toLowerCase();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(clean)) return { ok: false, error: 'That does not look like an email address.' };
+  const current = readSession();
+  if (current && current.email.toLowerCase() === clean) return { ok: false, error: 'That is already your email address.' };
+  const result = await updateAuthUser({ email: clean });
+  return result.ok
+    ? { ok: true, message: `Confirmation sent to ${clean}. The address changes only after you open that link.` }
+    : result;
+}
+
+/** Change your own password, proving the current one first. */
+export async function changeStaffPassword(currentPassword: string, nextPassword: string): Promise<AccountResult> {
+  if (nextPassword.length < 8) return { ok: false, error: 'Use at least 8 characters.' };
+  if (nextPassword === currentPassword) return { ok: false, error: 'The new password is the same as the old one.' };
+  const current = readSession();
+  if (!current) return { ok: false, error: 'Sign in again to change your password.' };
+  const proof = await signInStaff(current.email, currentPassword);
+  if (!proof.ok) return { ok: false, error: 'That current password is not right.' };
+  const result = await updateAuthUser({ password: nextPassword });
+  return result.ok ? { ok: true, message: 'Password changed. Other devices keep their session until it expires.' } : result;
+}
+
+/** Sign out of every device, not only this browser. */
+export async function signOutEverywhere(): Promise<AccountResult> {
+  const token = await getStaffAccessToken();
+  const { url, anon } = authEnv();
+  if (token && url && anon) {
+    try {
+      await fetch(`${url}/auth/v1/logout?scope=global`, {
+        method: 'POST',
+        headers: { apikey: anon, Authorization: `Bearer ${token}` },
+      });
+    } catch {
+      /* the local session still goes — the server will expire the rest */
+    }
+  }
+  signOutStaff();
+  return { ok: true, message: 'Signed out on every device.' };
+}
+
+export interface StaffAccountDetail extends StaffUser {
+  signedInUntil: number | null;
+}
+
+/** Everything the account page shows about the signed-in person. */
+export function getStaffAccount(): StaffAccountDetail | null {
+  const current = readSession();
+  if (!current) return null;
+  return {
+    id: current.id,
+    email: current.email,
+    fullName: current.fullName,
+    role: current.role,
+    provider: current.provider,
+    signedInUntil: current.expiresAt ?? null,
+  };
+}

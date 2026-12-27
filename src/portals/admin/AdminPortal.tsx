@@ -21,6 +21,8 @@ import { activeDestinations, subscribeDestinations } from '@/services/destinatio
 import { listRequests, subscribeQueue } from '@/services/visaCheckQueue';
 import { AdminModules } from '@/portals/admin/AdminModules';
 import { AdminNav } from '@/portals/admin/AdminNav';
+import { AccountPanel } from '@/portals/admin/AccountPanel';
+import { getStaffAccount } from '@/services/staffAuth';
 import { CheckQueuePanel } from '@/portals/admin/CheckQueuePanel';
 import { MasterBrainModule } from '@/portals/admin/MasterBrainSheet';
 import { RoleAccessMatrix } from '@/portals/admin/RoleAccessMatrix';
@@ -49,6 +51,8 @@ function SectionBody({ id, gateway, theme }: { id: string; gateway: ApiGateway; 
       );
     case 'check-desk':
       return <CheckQueuePanel theme={theme} />;
+    case 'account':
+      return <AccountPanel theme={theme} />;
     case 'files':
       return (
         <div className="space-y-4">
@@ -152,6 +156,12 @@ export function AdminPortal({
     { label: 'Live destinations', value: String(stats.destinations), sub: `${stats.attendance.present}/${stats.attendance.total} staff present`, tone: 'text-[#006CE4]' },
   ];
 
+  const staffAccount = getStaffAccount();
+  const accountInitials = staffAccount
+    ? staffAccount.fullName.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') ||
+      staffAccount.email.slice(0, 2).toUpperCase()
+    : 'A';
+
   const quickActions = [
     { id: 'check-desk', label: 'Verify a visa', icon: ADMIN_SECTIONS.find((s) => s.id === 'check-desk')!.icon },
     { id: 'files', label: 'Client files', icon: ADMIN_SECTIONS.find((s) => s.id === 'files')!.icon },
@@ -189,14 +199,25 @@ export function AdminPortal({
                     {current ? current.blurb : 'Live calls, hand-offs, the e-Visa bot, the skill studio and the office desk.'}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  data-testid="admin-inbox-btn"
-                  onClick={() => setInboxOpen(true)}
-                  className={`shrink-0 self-start rounded-full px-2.5 py-1.5 text-[11px] font-extrabold ${skin.btnGhost}`}
-                >
-                  Inbox
-                </button>
+                <div className="flex shrink-0 items-center gap-1.5 self-start">
+                  <button
+                    type="button"
+                    data-testid="admin-inbox-btn"
+                    onClick={() => setInboxOpen(true)}
+                    className={`rounded-full px-2.5 py-1.5 text-[11px] font-extrabold ${skin.btnGhost}`}
+                  >
+                    Inbox
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="admin-account-btn"
+                    onClick={() => onOpenSection('account')}
+                    aria-label="My account"
+                    className="grid h-9 w-9 place-items-center rounded-full bg-[#0B2545] text-[11px] font-black text-white"
+                  >
+                    {accountInitials}
+                  </button>
+                </div>
               </div>
             </header>
 
@@ -216,7 +237,7 @@ export function AdminPortal({
                     <p className={`text-[10px] font-bold uppercase tracking-wide ${skin.muted}`}>Latency</p>
                   </div>
                 </section>
-                <div className="grid gap-1.5 sm:grid-cols-2">
+                <div className="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
                   {COCKPIT_SECTIONS.map((id) => {
                     const s = adminSection(id);
                     if (!s) return null;
@@ -226,7 +247,7 @@ export function AdminPortal({
                         type="button"
                         data-testid={`admin-cockpit-${id}`}
                         onClick={() => onOpenSection(id)}
-                        className={`flex items-center gap-2.5 rounded-[16px] px-3 py-2.5 text-left ${skin.card}`}
+                        className={`flex min-w-0 items-center gap-2.5 overflow-hidden rounded-[16px] px-3 py-2.5 text-left ${skin.card}`}
                       >
                         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-[#7C5CFF]/12 text-[#7C5CFF]">
                           <s.icon size={15} />
@@ -266,6 +287,15 @@ export function AdminPortal({
                   </button>
                   <button
                     type="button"
+                    data-testid="admin-account-btn"
+                    onClick={() => onOpenSection('account')}
+                    aria-label="My account"
+                    className="grid h-9 w-9 place-items-center rounded-full bg-[#0B2545] text-[11px] font-black text-white"
+                  >
+                    {accountInitials}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onOpenSection('cockpit')}
                     className="flex items-center gap-1 rounded-full bg-[#7C5CFF] px-2.5 py-1.5 text-[11px] font-extrabold text-white"
                   >
@@ -287,19 +317,19 @@ export function AdminPortal({
 
             <section>
               <h2 className={`px-1 pb-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] ${skin.muted}`}>Quick actions</h2>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid min-w-0 grid-cols-3 gap-1.5">
                 {quickActions.map((a) => (
                   <button
                     key={a.id}
                     type="button"
                     data-testid={`admin-quick-${a.id}`}
                     onClick={() => onOpenSection(a.id)}
-                    className={`flex flex-col items-start gap-1.5 rounded-[16px] p-2.5 text-left ${skin.card}`}
+                    className={`flex min-w-0 flex-col items-start gap-1.5 overflow-hidden rounded-[16px] p-2.5 text-left ${skin.card}`}
                   >
                     <span className="grid h-7 w-7 place-items-center rounded-[9px] bg-[#006CE4]/12 text-[#006CE4]">
                       <a.icon size={14} />
                     </span>
-                    <span className={`text-[11px] font-extrabold leading-tight ${skin.heading}`}>{a.label}</span>
+                    <span className={`min-w-0 text-[11px] font-extrabold leading-tight ${skin.heading}`}>{a.label}</span>
                   </button>
                 ))}
               </div>
@@ -311,14 +341,14 @@ export function AdminPortal({
               return (
                 <section key={group} className="space-y-1.5">
                   <h2 className={`px-1 text-[10.5px] font-bold uppercase tracking-[0.16em] ${skin.muted}`}>{group}</h2>
-                  <div className="grid gap-1.5 sm:grid-cols-2">
+                  <div className="grid min-w-0 grid-cols-1 gap-1.5 sm:grid-cols-2">
                     {items.map((s) => (
                       <button
                         key={s.id}
                         type="button"
                         data-testid={`admin-card-${s.id}`}
                         onClick={() => onOpenSection(s.id)}
-                        className={`flex items-center gap-2.5 rounded-[16px] px-3 py-2.5 text-left ${skin.card}`}
+                        className={`flex min-w-0 items-center gap-2.5 overflow-hidden rounded-[16px] px-3 py-2.5 text-left ${skin.card}`}
                       >
                         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[11px] bg-[#006CE4]/10 text-[#006CE4]">
                           <s.icon size={15} />
