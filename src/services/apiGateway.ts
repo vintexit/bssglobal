@@ -361,7 +361,7 @@ export class ApiGateway {
         activeRole: 'super_admin',
         activeUserId: 'usr-001',
         activeTabByPortal: {
-          client: 'visas',
+          client: 'home',
           admin: 'dashboard',
           cockpit: 'calls',
         },

@@ -17,6 +17,7 @@ import type { Theme } from '@/types/ecosystem';
 import { AdminModules } from '@/portals/admin/AdminModules';
 import { MasterBrainModule } from '@/portals/admin/MasterBrainSheet';
 import { RoleAccessMatrix } from '@/portals/admin/RoleAccessMatrix';
+import { DestinationControl } from '@/portals/admin/DestinationControl';
 import { AuditTrailPanel, B2BPanel, FilesBoard, InstallmentsPanel, RenewalRadarPanel, VaultDocsPanel } from '@/portals/shared/AgencyOpsPanels';
 import InboxDrawer from '@/portals/shared/InboxDrawer';
 
@@ -50,6 +51,9 @@ export function AdminPortal({
 
       <section ref={bindSection('dashboard')} data-testid="admin-financials">
         <AdminModules.FinancialModule gateway={gateway} theme={theme} />
+        <div className="mt-3.5">
+          <DestinationControl gateway={gateway} theme={theme} />
+        </div>
       </section>
 
       <section ref={bindSection('ai-brain')} data-testid="admin-ai-brain">

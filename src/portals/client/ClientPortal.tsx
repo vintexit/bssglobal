@@ -22,6 +22,7 @@ import { ApplicationWizard } from '@/portals/client/ApplicationWizard';
 import type { WizardLaunch } from '@/portals/client/ApplicationWizard';
 import { AuthModal } from '@/portals/client/AuthModal';
 import { ComboDeals } from '@/portals/client/ComboDeals';
+import { HomeLanding } from '@/portals/client/HomeLanding';
 import { ConciergeDrawer } from '@/portals/client/ConciergeDrawer';
 import { CountryVisaPage } from '@/portals/client/CountryVisaPage';
 import DocumentVaultPanel from '@/portals/client/DocumentVaultPanel';
@@ -142,6 +143,14 @@ export function ClientPortal({
         )
       ) : (
         <>
+          {activeTab === 'home' && (
+            <HomeLanding
+              gateway={gateway}
+              onOpenVisas={() => gateway.setActiveTab('client', 'visas')}
+              onOpenCountry={(slug) => onNavigateVisa(slug)}
+              onOpenTrips={() => gateway.setActiveTab('client', 'trips')}
+            />
+          )}
           {activeTab === 'visas' && (
             <VisasDirectory
               gateway={gateway}
