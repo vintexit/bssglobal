@@ -162,17 +162,24 @@ export function runVisaCheck(input: VisaCheckInput, now = new Date()): VisaCheck
 
   const flags = lines.filter((line) => line.status === 'flag').length;
   const passes = lines.filter((line) => line.status === 'pass').length;
-  const verdict: Verdict = flags >= 3 ? 'high-risk' : flags >= 1 ? 'review' : passes >= 3 ? 'consistent' : 'review';
+  // 'consistent' is only earned by a complete record. Missing dates or a
+  // missing number cannot be called consistent — that would be a false comfort.
+  const complete = Boolean(issued && valid && input.visaNumber.trim() && input.passportNumber.trim());
+  const verdict: Verdict = flags >= 3 ? 'high-risk' : flags >= 1 ? 'review' : complete && passes >= 4 ? 'consistent' : 'review';
 
   const headline =
     verdict === 'high-risk'
       ? 'Do not travel on this document'
-      : verdict === 'review'
-        ? 'Something needs checking before you travel'
-        : 'The details are consistent with each other';
+      : verdict === 'consistent'
+        ? 'The details are consistent with each other'
+        : flags > 0
+          ? 'Something needs checking before you travel'
+          : 'The record is incomplete — add the dates';
 
   const summary =
-    verdict === 'high-risk'
+    verdict === 'review' && flags === 0
+      ? 'Everything you entered so far agrees, but a record without the issue date and the expiry cannot be called consistent. Fill those in, then check again.'
+      : verdict === 'high-risk'
       ? 'Several details contradict each other. A document like this is very likely invalid, and travelling on it risks detention, a ban and a criminal record. Stop, and confirm with the issuing authority before anything else.'
       : verdict === 'review'
         ? 'Most details line up but at least one does not. It may be a typing error, or it may be a document that was never issued. Confirm it on the official portal before you book anything.'
