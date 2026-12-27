@@ -72,7 +72,7 @@ export function AdminPortal({
 
       <section ref={bindSection('b2b')} data-testid="admin-b2b">
         <h2 className="text-[15px] font-bold text-white">B2B Employer Ledger</h2>
-        <p className="mt-0.5 text-[11px] text-white/55">
+        <p className="mt-0.5 text-[12px] text-white/55">
           Quotas, demand letters, candidate batches and commission balances — fixture demo data.
         </p>
         <div className="mt-2.5">
@@ -82,7 +82,7 @@ export function AdminPortal({
 
       <section ref={bindSection('files')} data-testid="admin-files">
         <h2 className="text-[15px] font-bold text-white">Office File Lifecycle</h2>
-        <p className="mt-0.5 text-[11px] text-white/55">
+        <p className="mt-0.5 text-[12px] text-white/55">
           Docs → AI screened → Form auto-filled → Filed → Delivered, with SLA alerts + assigned officer.
         </p>
         <div className="mt-2.5">

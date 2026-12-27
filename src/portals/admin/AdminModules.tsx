@@ -45,7 +45,7 @@ function FinancialModule({ gateway, theme }: { gateway: ApiGateway; theme: Theme
   return (
     <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
       <div className="flex items-center justify-between gap-2">
-        <h2 className={`flex items-center gap-1.5 text-[14px] font-extrabold ${skin.heading}`}>
+        <h2 className={`flex items-center gap-1.5 text-[15px] font-extrabold ${skin.heading}`}>
           <TrendingUp size={16} className="text-[#059669]" /> Financial Intelligence
         </h2>
         <div className={`flex gap-1 rounded-full p-0.5 ${skin.isDark ? 'bg-white/10' : 'bg-white/60'}`}>
@@ -55,7 +55,7 @@ function FinancialModule({ gateway, theme }: { gateway: ApiGateway; theme: Theme
               type="button"
               data-testid={`revenue-period-${p.id}`}
               onClick={() => setPeriod(p.id)}
-              className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+              className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${
                 period === p.id
                   ? 'bg-[#0B2545] text-white'
                   : skin.isDark
@@ -95,7 +95,7 @@ function FinancialModule({ gateway, theme }: { gateway: ApiGateway; theme: Theme
                 ))}
               </div>
 
-              <div data-testid="net-margin" className={`mt-1.5 text-[10px] font-semibold ${skin.muted}`}>
+              <div data-testid="net-margin" className={`mt-1.5 text-[11px] font-semibold ${skin.muted}`}>
                 Net margin {(snapshot.margin * 100).toFixed(1)}% · itemized below
               </div>
 
@@ -125,7 +125,7 @@ function FinancialModule({ gateway, theme }: { gateway: ApiGateway; theme: Theme
           );
         })()
       ) : (
-        <div className={`mt-2 flex items-center gap-2 rounded-2xl px-3 py-3 text-[11px] font-semibold ${skin.isDark ? 'bg-[#F97316]/15 text-[#FFB27A]' : 'bg-[#F97316]/10 text-[#C2560B]'}`}>
+        <div className={`mt-2 flex items-center gap-2 rounded-2xl px-3 py-3 text-[12px] font-semibold ${skin.isDark ? 'bg-[#F97316]/15 text-[#FFB27A]' : 'bg-[#F97316]/10 text-[#C2560B]'}`}>
           <Lock size={13} />
           Financial dashboard requires <code>view_financials</code> (Super Admin / Senior Manager).
         </div>
@@ -143,7 +143,7 @@ function AttendanceRadar({ gateway, theme }: { gateway: ApiGateway; theme: Theme
 
   return (
     <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
-      <h2 className={`flex items-center gap-1.5 text-[14px] font-extrabold ${skin.heading}`}>
+      <h2 className={`flex items-center gap-1.5 text-[15px] font-extrabold ${skin.heading}`}>
         <Users size={16} className="text-[#006CE4]" /> Staff Attendance &amp; Live Activity
       </h2>
 
@@ -188,7 +188,7 @@ function AttendanceRadar({ gateway, theme }: { gateway: ApiGateway; theme: Theme
                 {record.fullName.split(' ').map((part) => part[0]).join('').slice(0, 2)}
               </span>
               <div className="min-w-0">
-                <div className={`truncate text-[11px] font-bold ${skin.heading}`}>{record.fullName}</div>
+                <div className={`truncate text-[12px] font-bold ${skin.heading}`}>{record.fullName}</div>
                 <div className={`flex items-center gap-1 text-[8.5px] font-semibold ${skin.muted}`}>
                   <Timer size={8} />
                   {record.checkInAt ? `check-in ${record.checkInAt.slice(11, 16)}` : record.status.replace(/_/g, ' ')}
@@ -227,10 +227,10 @@ function FounderAutopilot({ theme }: { theme: Theme }) {
     <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
       <div className="flex items-start justify-between gap-2">
         <div>
-          <h2 className={`flex items-center gap-1.5 text-[14px] font-extrabold ${skin.heading}`}>
+          <h2 className={`flex items-center gap-1.5 text-[15px] font-extrabold ${skin.heading}`}>
             <Activity size={16} className="text-[#F97316]" /> 24/7 Founder Voice-Clone Autopilot
           </h2>
-          <p className={`mt-0.5 text-[10px] font-semibold ${skin.muted}`}>
+          <p className={`mt-0.5 text-[11px] font-semibold ${skin.muted}`}>
             Runs while you sleep — in your cloned voice, with mandatory call disclosure.
           </p>
         </div>
@@ -276,7 +276,7 @@ function FounderAutopilot({ theme }: { theme: Theme }) {
           {FIXTURE_AUTOPILOT_TASKS.map((task) => (
             <div key={task.id} data-testid="autopilot-task" className={`px-2.5 py-2 ${skin.panel}`}>
               <div className="flex items-center justify-between gap-2">
-                <div className={`text-[11px] font-bold ${skin.heading}`}>{task.title}</div>
+                <div className={`text-[12px] font-bold ${skin.heading}`}>{task.title}</div>
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-[8.5px] font-bold ${
                     task.status === 'done'
@@ -298,7 +298,7 @@ function FounderAutopilot({ theme }: { theme: Theme }) {
           ))}
         </div>
       ) : (
-        <div className={`mt-2.5 rounded-2xl px-3 py-4 text-center text-[10px] font-semibold ${skin.panel} ${skin.muted}`}>
+        <div className={`mt-2.5 rounded-2xl px-3 py-4 text-center text-[11px] font-semibold ${skin.panel} ${skin.muted}`}>
           {killed
             ? 'Autopilot disarmed by the global kill-switch. All autonomous calling is blocked until re-enabled by the owner.'
             : 'Autopilot is idle. Toggle it on to let the founder voice-clone handle follow-ups autonomously (disclosure-first).'}
@@ -318,10 +318,10 @@ function EscalationOverride({ gateway, theme }: { gateway: ApiGateway; theme: Th
 
   return (
     <section data-testid="portal-card" className={`p-4 ${skin.card}`}>
-      <h2 className={`flex items-center gap-1.5 text-[14px] font-extrabold ${skin.heading}`}>
+      <h2 className={`flex items-center gap-1.5 text-[15px] font-extrabold ${skin.heading}`}>
         <ShieldAlert size={16} className="text-[#F97316]" /> Executive Escalation Override
       </h2>
-      <p className={`mt-0.5 text-[10px] font-semibold ${skin.muted}`}>
+      <p className={`mt-0.5 text-[11px] font-semibold ${skin.muted}`}>
         Stuck processes across all departments — one tap to resolve and hand back to AI.
       </p>
 
@@ -349,7 +349,7 @@ function EscalationOverride({ gateway, theme }: { gateway: ApiGateway; theme: Th
           </div>
         ))}
         {stuck.length === 0 && (
-          <div className={`rounded-2xl px-3 py-4 text-center text-[10px] font-semibold ${skin.panel} ${skin.muted}`}>
+          <div className={`rounded-2xl px-3 py-4 text-center text-[11px] font-semibold ${skin.panel} ${skin.muted}`}>
             Nothing stuck — every department pipeline is moving.
           </div>
         )}

@@ -42,7 +42,7 @@ export default function InboxDrawer({ gateway, open, onClose }: Props) {
         <header className="flex items-center justify-between border-b border-white/10 px-4 py-3">
           <div>
             <h2 className="text-[15px] font-semibold text-white">WhatsApp Inbox</h2>
-            <p className="text-[11px] text-white/55">{threads.reduce((n, t) => n + t.unread, 0)} unread · omnichannel</p>
+            <p className="text-[12px] text-white/55">{threads.reduce((n, t) => n + t.unread, 0)} unread · omnichannel</p>
           </div>
           <button type="button" data-testid="inbox-close" onClick={onClose} className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/80 hover:bg-white/10">
             ✕
@@ -96,7 +96,7 @@ export default function InboxDrawer({ gateway, open, onClose }: Props) {
             <div className="border-t border-white/10 p-2.5">
               <div className="flex items-center gap-2 rounded-full border border-white/12 bg-white/8 px-3 py-2">
                 <input placeholder="Type a reply…" data-testid="inbox-reply-input" className="h-8 flex-1 bg-transparent text-[13px] text-white placeholder:text-white/40 outline-none" />
-                <button type="button" data-testid="inbox-send" className="rounded-full bg-[#7C5CFF] px-3 py-1.5 text-[11px] font-semibold text-white">Send</button>
+                <button type="button" data-testid="inbox-send" className="rounded-full bg-[#7C5CFF] px-3 py-1.5 text-[12px] font-semibold text-white">Send</button>
               </div>
             </div>
           </div>

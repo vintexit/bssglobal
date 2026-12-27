@@ -92,10 +92,10 @@ export function MasterBrainModule({ gateway, theme }: { gateway: ApiGateway; the
       <section data-testid="portal-card" className={`relative overflow-hidden p-4 ${skin.card}`}>
         <div className="flex items-center justify-between gap-2">
           <div>
-            <h2 className={`flex items-center gap-1.5 text-[14px] font-extrabold ${skin.heading}`}>
+            <h2 className={`flex items-center gap-1.5 text-[15px] font-extrabold ${skin.heading}`}>
               <Bot size={16} className="text-[#006CE4]" /> Central AI — Master Brain
             </h2>
-            <p className={`mt-0.5 text-[11px] font-semibold ${skin.muted}`}>
+            <p className={`mt-0.5 text-[12px] font-semibold ${skin.muted}`}>
               Voice hotline · ask anything about the business, 24/7
             </p>
           </div>
@@ -131,7 +131,7 @@ export function MasterBrainModule({ gateway, theme }: { gateway: ApiGateway; the
             <div className="mt-2 text-[13px] font-extrabold text-white">
               {inCall ? 'Connected — Master Brain' : 'Call ended'}
             </div>
-            <div className="text-[11px] font-semibold tabular-nums text-white/70">
+            <div className="text-[12px] font-semibold tabular-nums text-white/70">
               {String(Math.floor(seconds / 60)).padStart(2, '0')}:{String(seconds % 60).padStart(2, '0')}
             </div>
             <div className="mx-auto mt-2 flex h-9 items-end justify-center gap-1">
@@ -148,7 +148,7 @@ export function MasterBrainModule({ gateway, theme }: { gateway: ApiGateway; the
                 type="button"
                 data-testid="brain-end-call"
                 onClick={() => setInCall(false)}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#F97316] px-4 py-2 text-[11px] font-bold text-white"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#F97316] px-4 py-2 text-[12px] font-bold text-white"
               >
                 <PhoneOff size={13} /> End Call
               </button>
@@ -156,7 +156,7 @@ export function MasterBrainModule({ gateway, theme }: { gateway: ApiGateway; the
           </div>
 
           <div className="mt-3">
-            <div className={`mb-1.5 flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide ${'text-[#0B2545]/55'}`}>
+            <div className={`mb-1.5 flex items-center gap-1 text-[12px] font-bold uppercase tracking-wide ${'text-[#0B2545]/55'}`}>
               <Sparkles size={12} className="text-[#F97316]" /> Tap a voice prompt
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -166,7 +166,7 @@ export function MasterBrainModule({ gateway, theme }: { gateway: ApiGateway; the
                   type="button"
                   data-testid={`brain-prompt-${prompt.id}`}
                   onClick={() => setAnswers((prev) => [buildAnswer(prompt.id), ...prev])}
-                  className="rounded-full border border-[#006CE4]/30 bg-[#006CE4]/10 px-3 py-1.5 text-[11px] font-bold text-[#006CE4]"
+                  className="rounded-full border border-[#006CE4]/30 bg-[#006CE4]/10 px-3 py-1.5 text-[12px] font-bold text-[#006CE4]"
                 >
                   “{prompt.label}”
                 </button>
@@ -177,7 +177,7 @@ export function MasterBrainModule({ gateway, theme }: { gateway: ApiGateway; the
           <div className="mt-3 space-y-2.5">
             {answers.map((answer, index) => (
               <div key={`${answer.question}-${index}`} data-testid="brain-answer" className="rounded-2xl border border-[#0B2545]/10 bg-[#F4F7FB] p-3">
-                <div className="text-[10px] font-bold uppercase tracking-wide text-[#0B2545]/45">{answer.question}</div>
+                <div className="text-[11px] font-bold uppercase tracking-wide text-[#0B2545]/45">{answer.question}</div>
                 <p className="mt-1 text-[12px] font-semibold leading-relaxed text-[#0B2545]">🎙 “{answer.spoken}”</p>
                 {answer.metrics.length > 0 && (
                   <div className="mt-2 flex gap-1.5">
@@ -192,7 +192,7 @@ export function MasterBrainModule({ gateway, theme }: { gateway: ApiGateway; the
               </div>
             ))}
             {answers.length === 0 && (
-              <div className="rounded-xl border border-dashed border-[#0B2545]/15 px-3 py-4 text-center text-[11px] font-semibold text-[#0B2545]/50">
+              <div className="rounded-xl border border-dashed border-[#0B2545]/15 px-3 py-4 text-center text-[12px] font-semibold text-[#0B2545]/50">
                 The Master Brain is listening — tap a prompt to hear a spoken answer.
               </div>
             )}
